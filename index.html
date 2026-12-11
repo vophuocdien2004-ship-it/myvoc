@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyVocab — Học &amp; Ôn Tập Từ Vựng Cá Nhân</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Thanh điều hướng trên cùng -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <button type="button" class="brand" id="brandHomeBtn" aria-label="Về trang tổng quan MyVocab">
+          <span class="brand-mark" aria-hidden="true">M</span>
+          <span class="brand-text">
+            <strong>MyVocab</strong>
+            <small>Ôn tập từ vựng tập trung</small>
+          </span>
+        </button>
+
+        <nav class="main-nav" aria-label="Điều hướng chính">
+          <button type="button" class="nav-btn is-active" data-view="dashboard">Tổng quan</button>
+          <button type="button" class="nav-btn" data-view="decks">Bộ từ</button>
+          <button type="button" class="nav-btn" data-view="study">Học &amp; Ôn tập</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnOpenCsvModal" title="Nhập từ hàng loạt từ file CSV">
+            Nhập CSV
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnImportJsonTrigger" title="Khôi phục dữ liệu từ file JSON">
+            Nhập JSON
+          </button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnExportJson" title="Sao lưu toàn bộ dữ liệu ra file JSON">
+            Xuất JSON
+          </button>
+          <input type="file" id="jsonFileInput" accept=".json,application/json" hidden />
+        </div>
+      </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="main-content">
+      <!-- ==================== VIEW 1: TỔNG QUAN ==================== -->
+      <section class="view is-active" id="view-dashboard" aria-labelledby="dashboardHeading">
+        <div class="page-header">
+          <div>
+            <h1 id="dashboardHeading">Tổng quan học tập</h1>
+            <p class="subtitle">Tập trung ghi nhớ từ vựng theo lịch ôn tập ngắt quãng (SRS).</p>
+          </div>
+          <div class="page-header-actions">
+            <button type="button" class="btn btn-primary btn-lg" id="btnReviewDueNow">
+              Ôn tập ngay các từ đến hạn
+              <span class="pill-count" id="btnDueCountBadge">0</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3 chỉ số chính -->
+        <div class="stats-grid">
+          <article class="stat-card">
+            <span class="stat-label">Tổng số từ</span>
+            <strong class="stat-value" id="statTotalWords">0</strong>
+            <span class="stat-meta" id="statTotalDecks">0 bộ từ</span>
+          </article>
+          <article class="stat-card stat-card--due">
+            <span class="stat-label">Số từ cần ôn hôm nay</span>
+            <strong class="stat-value" id="statDueToday">0</strong>
+            <span class="stat-meta" id="statDueBreakdown">0 chưa học · 0 đến hạn</span>
+          </article>
+          <article class="stat-card stat-card--mastered">
+            <span class="stat-label">Số từ đã thuộc</span>
+            <strong class="stat-value" id="statMastered">0</strong>
+            <span class="stat-meta" id="statMasteredPercent">0% tổng số từ</span>
+          </article>
+        </div>
+
+        <!-- Lối tắt chế độ học & Bộ từ -->
+        <div class="dashboard-grid">
+          <section class="panel">
+            <div class="panel-header">
+              <h2>Các bộ từ của bạn</h2>
+              <button type="button" class="btn btn-outline btn-sm" id="btnDashboardNewDeck">+ Tạo bộ từ</button>
+            </div>
+            <div id="dashboardDeckList" class="deck-summary-list"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-header">
+              <h2>3 chế độ học nhanh</h2>
+            </div>
+            <div class="quick-modes">
+              <button type="button" class="quick-mode-card" data-quick-mode="flashcard">
+                <div class="quick-mode-title">
+                  <strong>1. Flashcard (SRS)</strong>
+                  <span class="tag tag-blue">Lặp lại ngắt quãng</span>
+                </div>
+                <p>Lật thẻ bằng phím Space, tự đánh giá 4 mức độ nhớ (1–4) để hệ thống tự lên lịch ôn.</p>
+              </button>
+              <button type="button" class="quick-mode-card" data-quick-mode="typing">
+                <div class="quick-mode-title">
+                  <strong>2. Gõ đáp án (Active Recall)</strong>
+                  <span class="tag tag-amber">Nhớ chủ động</span>
+                </div>
+                <p>Nhìn nghĩa tiếng Việt và câu ví dụ khuyết từ, tự gõ lại từ vựng chính xác để khắc sâu.</p>
+              </button>
+              <button type="button" class="quick-mode-card" data-quick-mode="quiz">
+                <div class="quick-mode-title">
+                  <strong>3. Trắc nghiệm nhanh</strong>
+                  <span class="tag tag-green">Phản xạ 4 đáp án</span>
+                </div>
+                <p>Chọn nhanh 1 trong 4 đáp án ngẫu nhiên trong bộ từ, phản hồi ngay và tự chuyển câu.</p>
+              </button>
+            </div>
+
+            <div class="backup-strip">
+              <div>
+                <strong>Sao lưu &amp; Nhập dữ liệu</strong>
+                <p>Dữ liệu được lưu tự động trên trình duyệt (localStorage). Bạn có thể xuất JSON định kỳ hoặc nạp nhanh danh sách từ bằng CSV.</p>
+              </div>
+              <div class="backup-strip-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="btnDashCsv">Nhập từ hàng loạt (CSV)</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnDashImportJson">Nhập dữ liệu (JSON)</button>
+                <button type="button" class="btn btn-outline btn-sm" id="btnDashExportJson">Xuất dữ liệu (JSON)</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: QUẢN LÝ BỘ TỪ ==================== -->
+      <section class="view" id="view-decks" aria-labelledby="decksHeading">
+        <div class="decks-layout">
+          <!-- Cột trái: Danh sách bộ từ -->
+          <aside class="decks-sidebar panel">
+            <div class="panel-header">
+              <h2 id="decksHeading">Bộ từ</h2>
+              <button type="button" class="btn btn-primary btn-sm" id="btnCreateDeck">+ Bộ từ mới</button>
+            </div>
+            <div id="deckList" class="deck-list" role="list"></div>
+          </aside>
+
+          <!-- Cột phải: Chi tiết bộ từ & Danh sách thẻ -->
+          <div class="decks-main panel">
+            <div id="deckDetailEmpty" class="empty-state" hidden>
+              <h3>Chưa có bộ từ nào</h3>
+              <p>Hãy tạo bộ từ đầu tiên để bắt đầu lưu trữ và học từ vựng.</p>
+              <button type="button" class="btn btn-primary" id="btnEmptyCreateDeck">+ Tạo bộ từ đầu tiên</button>
+            </div>
+
+            <div id="deckDetailContent">
+              <div class="deck-detail-header">
+                <div>
+                  <div class="deck-title-row">
+                    <h2 id="activeDeckName">—</h2>
+                    <span class="tag tag-neutral" id="activeDeckStats">0 từ</span>
+                  </div>
+                  <p class="subtitle" id="activeDeckDesc"></p>
+                </div>
+                <div class="deck-detail-actions">
+                  <button type="button" class="btn btn-primary btn-sm" id="btnAddCard">+ Thêm từ</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnDeckImportCsv">Nhập CSV</button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btnStudyCurrentDeck">Học bộ này</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btnRenameDeck">Đổi tên</button>
+                  <button type="button" class="btn btn-danger-ghost btn-sm" id="btnDeleteDeck">Xóa bộ</button>
+                </div>
+              </div>
+
+              <!-- Tìm kiếm & Lọc trạng thái -->
+              <div class="toolbar">
+                <div class="search-box">
+                  <input
+                    type="search"
+                    id="cardSearchInput"
+                    placeholder="Tìm kiếm từ, phiên âm, nghĩa, ví dụ, ghi chú..."
+                    autocomplete="off"
+                  />
+                </div>
+                <div class="filter-pills" role="group" aria-label="Lọc theo trạng thái học">
+                  <button type="button" class="filter-pill is-active" data-status-filter="all">Tất cả</button>
+                  <button type="button" class="filter-pill" data-status-filter="new">Chưa học</button>
+                  <button type="button" class="filter-pill" data-status-filter="learning">Đang học</button>
+                  <button type="button" class="filter-pill" data-status-filter="mastered">Đã thuộc</button>
+                </div>
+              </div>
+
+              <!-- Danh sách thẻ từ -->
+              <div id="cardList" class="card-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 3: HỌC & ÔN TẬP ==================== -->
+      <section class="view" id="view-study" aria-labelledby="studyHeading">
+        <div class="study-controls panel">
+          <div class="study-controls-top">
+            <div>
+              <h1 id="studyHeading" class="study-title">Học &amp; Ôn tập</h1>
+              <p class="subtitle" id="studyScopeSubtitle">Chọn chế độ học và phạm vi từ vựng để bắt đầu.</p>
+            </div>
+            <div class="study-selectors">
+              <label class="field-inline">
+                <span>Phạm vi</span>
+                <select id="studyScopeSelect">
+                  <option value="due-all">Từ đến hạn hôm nay (Tất cả bộ từ)</option>
+                  <option value="due-deck">Từ đến hạn trong bộ đã chọn</option>
+                  <option value="all-deck">Tất cả từ trong bộ đã chọn</option>
+                </select>
+              </label>
+              <label class="field-inline" id="studyDeckSelectWrap">
+                <span>Bộ từ</span>
+                <select id="studyDeckSelect"></select>
+              </label>
+            </div>
+          </div>
+
+          <div class="mode-tabs" role="tablist" aria-label="Chế độ học">
+            <button type="button" class="mode-tab is-active" data-study-mode="flashcard" role="tab">
+              1. Flashcard (SRS)
+            </button>
+            <button type="button" class="mode-tab" data-study-mode="typing" role="tab">
+              2. Gõ đáp án (Active Recall)
+            </button>
+            <button type="button" class="mode-tab" data-study-mode="quiz" role="tab">
+              3. Trắc nghiệm nhanh
+            </button>
+          </div>
+        </div>
+
+        <!-- Khu vực phiên học -->
+        <div id="studyStage" class="study-stage"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL: TẠO / SỬA BỘ TỪ ==================== -->
+  <div class="modal-backdrop" id="deckModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="deckModalTitle">
+      <div class="modal-header">
+        <h3 id="deckModalTitle">Tạo bộ từ mới</h3>
+        <button type="button" class="icon-close" data-close-modal="deckModal" aria-label="Đóng">&times;</button>
+      </div>
+      <form id="deckForm" class="modal-body">
+        <input type="hidden" id="deckIdInput" />
+        <div class="form-group">
+          <label for="deckNameInput">Tên bộ từ <span class="required">*</span></label>
+          <input type="text" id="deckNameInput" required maxlength="80" placeholder="Ví dụ: Tiếng Anh IELTS, Từ vựng IT, Tiếng Trung HSK 1..." />
+        </div>
+        <div class="form-group">
+          <label for="deckDescInput">Mô tả ngắn (tùy chọn)</label>
+          <input type="text" id="deckDescInput" maxlength="160" placeholder="Ví dụ: Từ vựng hay dùng trong giao tiếp công việc" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="deckModal">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="deckSubmitBtn">Lưu bộ từ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: THÊM / SỬA THẺ TỪ ==================== -->
+  <div class="modal-backdrop" id="cardModal" hidden>
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="cardModalTitle">
+      <div class="modal-header">
+        <h3 id="cardModalTitle">Thêm từ mới</h3>
+        <button type="button" class="icon-close" data-close-modal="cardModal" aria-label="Đóng">&times;</button>
+      </div>
+      <form id="cardForm" class="modal-body">
+        <input type="hidden" id="cardIdInput" />
+        <div class="form-row">
+          <div class="form-group">
+            <label for="cardTermInput">Từ hoặc cụm từ <span class="required">*</span></label>
+            <input type="text" id="cardTermInput" required maxlength="120" placeholder="Ví dụ: resilient, keep track of..." />
+          </div>
+          <div class="form-group">
+            <label for="cardPhoneticInput">Phiên âm / Pinyin (tùy chọn)</label>
+            <input type="text" id="cardPhoneticInput" maxlength="120" placeholder="Ví dụ: /rɪˈzɪl.jənt/ hoặc nǐ hǎo" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="cardMeaningInput">Nghĩa tiếng Việt <span class="required">*</span></label>
+          <input type="text" id="cardMeaningInput" required maxlength="240" placeholder="Ví dụ: kiên cường, nhanh chóng phục hồi sau khó khăn" />
+        </div>
+
+        <div class="form-group">
+          <label for="cardExampleInput">Câu ví dụ tiếng Anh (tùy chọn)</label>
+          <textarea id="cardExampleInput" rows="2" maxlength="360" placeholder="Ví dụ: She remained resilient despite facing numerous setbacks at work."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="cardExampleViInput">Dịch nghĩa câu ví dụ tiếng Việt (tùy chọn — để trống sẽ tự dịch khi có mạng)</label>
+          <input type="text" id="cardExampleViInput" maxlength="360" placeholder="Ví dụ: Cô ấy vẫn giữ vững sự kiên cường dù gặp nhiều trở ngại trong công việc." />
+        </div>
+
+        <div class="form-group">
+          <label for="cardSynonymsInput">Từ đồng nghĩa (tùy chọn)</label>
+          <input type="text" id="cardSynonymsInput" maxlength="240" placeholder="Ví dụ: dry, parched, barren" />
+        </div>
+
+        <div class="form-group">
+          <label for="cardNoteInput">Loại từ / Ghi chú / Tag (tùy chọn)</label>
+          <input type="text" id="cardNoteInput" maxlength="200" placeholder="Ví dụ: Tính từ · Công việc · Hay nhầm với resistant" />
+        </div>
+
+        <div class="form-group">
+          <label for="cardAudioUrlInput">Link file âm thanh MP3 Anh–Mỹ (tùy chọn — ví dụ từ Oxford)</label>
+          <input type="text" id="cardAudioUrlInput" maxlength="500" placeholder="Để trống để tự động phát giọng Anh–Mỹ (US)" />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="cardModal">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="cardSubmitBtn">Lưu thẻ từ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NHẬP TỪ HÀNG LOẠT (EXCEL / TAB / CSV) ==================== -->
+  <div class="modal-backdrop" id="csvModal" hidden>
+    <div class="modal modal-xl" role="dialog" aria-modal="true" aria-labelledby="csvModalTitle">
+      <div class="modal-header">
+        <h3 id="csvModalTitle">Nhập từ hàng loạt (Excel / Tab / CSV)</h3>
+        <button type="button" class="icon-close" data-close-modal="csvModal" aria-label="Đóng">&times;</button>
+      </div>
+      <form id="csvForm" class="modal-body">
+        <div class="info-box">
+          <p>
+            Hỗ trợ <strong>dán trực tiếp từ Excel / Google Sheets (dấu Tab)</strong>, khoảng trắng giữa các cột, hoặc file <code>.csv / .tsv / .txt</code>.
+          </p>
+          <p class="muted">
+            Bạn có thể tùy chỉnh <strong>vị trí từng cột</strong> bên dưới (bao gồm cả cột <strong>Từ đồng nghĩa</strong>). Nếu dòng đầu có tiêu đề như <code>Từ  Phát âm (Oxford)  Định nghĩa  Loại từ  Ví dụ  Từ đồng nghĩa</code>, hệ thống sẽ tự nhận thứ tự cột.
+          </p>
+          <button type="button" class="btn btn-outline btn-xs" id="btnDownloadCsvTemplate">
+            Tải file mẫu (.tsv mở được bằng Excel)
+          </button>
+        </div>
+
+        <div class="form-row form-row-3">
+          <div class="form-group">
+            <label for="csvTargetDeckSelect">Nhập vào bộ từ</label>
+            <select id="csvTargetDeckSelect"></select>
+          </div>
+          <div class="form-group">
+            <label for="csvDelimiterSelect">Dấu phân cách cột</label>
+            <select id="csvDelimiterSelect">
+              <option value="auto">Tự động nhận diện (Tab / Phẩy / Khoảng trắng)</option>
+              <option value="tab">Tab — copy từ Excel / Google Sheets</option>
+              <option value="spaces">Nhiều khoảng trắng (≥ 2 dấu cách)</option>
+              <option value="comma">Dấu phẩy (,)</option>
+              <option value="semicolon">Dấu chấm phẩy (;)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="csvFileInput">Chọn file (.csv, .tsv, .txt)</label>
+            <input type="file" id="csvFileInput" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="csvTextArea">Dán danh sách từ vào đây (mỗi từ 1 dòng)</label>
+          <textarea
+            id="csvTextArea"
+            rows="5"
+            placeholder="arid	/ˈærɪd/	khô hạn, khô cằn	Arid and semi-arid deserts cover much of the land.	Tính từ	dry, parched, barren&#10;climate	/ˈklaɪmət/	khí hậu	The global climate is changing rapidly.	Danh từ	weather pattern"
+          ></textarea>
+        </div>
+
+        <!-- Cấu hình thứ tự cột tùy chỉnh -->
+        <div class="col-mapper-box">
+          <div class="col-mapper-head">
+            <strong>Thứ tự cột (có thể tùy chỉnh vị trí từng cột)</strong>
+            <div class="col-mapper-head-actions">
+              <button type="button" class="btn btn-ghost btn-xs" id="btnColRemove">- Bớt cột</button>
+              <button type="button" class="btn btn-outline btn-xs" id="btnColAdd">+ Thêm cột</button>
+            </div>
+          </div>
+          <div class="preset-chips">
+            <span class="muted">Mẫu nhanh:</span>
+            <button type="button" class="preset-chip" data-col-preset="default">
+              Mặc định (Từ · Phiên âm · Nghĩa · Ví dụ · Loại từ · Đồng nghĩa)
+            </button>
+            <button type="button" class="preset-chip" data-col-preset="oxford5">
+              Từ · Phát âm · Định nghĩa · Loại từ · Ví dụ
+            </button>
+            <button type="button" class="preset-chip" data-col-preset="oxford6">
+              Từ · Định nghĩa · Phát âm · Loại từ · Ví dụ · Đồng nghĩa
+            </button>
+          </div>
+          <div id="csvColumnMapper" class="col-mapper-grid"></div>
+        </div>
+
+        <div class="checkbox-stack">
+          <label class="checkbox-inline">
+            <input type="checkbox" id="csvHasHeader" />
+            <span>Dòng đầu tiên là tiêu đề cột (bỏ qua dòng 1 khi nhập)</span>
+          </label>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="csvSkipDuplicate" checked />
+            <span>Bỏ qua từ đã tồn tại trong bộ từ đích (so sánh không phân biệt hoa thường)</span>
+          </label>
+        </div>
+
+        <div id="csvPreviewInfo" class="csv-preview" hidden></div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="csvModal">Đóng</button>
+          <button type="submit" class="btn btn-primary">Nhập danh sách từ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast thông báo -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Scripts thuần theo thứ tự phụ thuộc (chạy trực tiếp không cần server) -->
+  <script src="js/data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/srs.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/study.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

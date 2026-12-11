@@ -76,10 +76,10 @@
 
   function parseGitHubError(status, body) {
     if (status === 401) {
-      return 'Token GitHub không hợp lệ hoặc đã hết hạn. Vui lòng kiểm tra lại.';
+      return 'Token GitHub không hợp lệ hoặc đã hết hạn. Vui lòng tạo lại Token (classic) có tích quyền "gist".';
     }
     if (status === 403) {
-      return 'Token chưa có quyền "gist" hoặc bị giới hạn tốc độ API. Hãy kiểm tra quyền của Token.';
+      return 'Token không có quyền "gist" (lưu ý: cần dùng Tokens (classic) bắt đầu bằng ghp_, KHÔNG dùng Fine-grained token).';
     }
     if (status === 404) {
       return 'Không tìm thấy Gist đã lưu. Hãy để trống Gist ID và kết nối lại để tự tìm/tạo mới.';
@@ -95,7 +95,8 @@
 
     const opts = {
       method: method || 'GET',
-      headers: buildHeaders(token)
+      headers: buildHeaders(token),
+      cache: 'no-store'
     };
     if (bodyObj !== undefined) {
       opts.body = JSON.stringify(bodyObj);
@@ -183,7 +184,7 @@
 
       const loadContent =
         fileObj.truncated && fileObj.raw_url
-          ? global.fetch(fileObj.raw_url).then(function (r) { return r.text(); })
+          ? global.fetch(fileObj.raw_url, { cache: 'no-store' }).then(function (r) { return r.text(); })
           : Promise.resolve(fileObj.content || '');
 
       return loadContent.then(function (rawText) {

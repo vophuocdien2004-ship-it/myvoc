@@ -1167,7 +1167,11 @@
 
   function handleSyncFormSubmit(e) {
     e.preventDefault();
-    if (isSyncBusy || !MyVocab.Sync) return;
+    if (isSyncBusy) return;
+    if (!MyVocab.Sync) {
+      showToast('Chưa tải được file js/sync.js. Hãy kiểm tra bạn đã upload đủ thư mục js/ lên GitHub chưa.', 'error');
+      return;
+    }
 
     const token = document.getElementById('syncTokenInput').value.trim();
     const gistId = document.getElementById('syncGistIdInput').value.trim();

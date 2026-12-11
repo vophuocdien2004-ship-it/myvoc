@@ -12,6 +12,10 @@
   let csvUserCustomizedColumns = false;
 
   let studyController = null;
+  let syncConfig = MyVocab.Sync ? MyVocab.Sync.loadConfig() : { token: '', gistId: '', autoSync: true, lastSyncedAt: null };
+  let syncDebounceTimer = null;
+  let isSyncBusy = false;
+  let lastSyncError = '';
 
   /* ==================== TOAST & MODALS ==================== */
 
@@ -50,8 +54,14 @@
 
   /* ==================== HELPERS ==================== */
 
-  function persist() {
+  function persist(skipAutoSync) {
+    if (!skipAutoSync) {
+      state.lastModifiedAt = new Date().toISOString();
+    }
     MyVocab.Storage.saveState(state);
+    if (!skipAutoSync) {
+      scheduleAutoPush();
+    }
   }
 
   function ensureActiveDeck() {
@@ -991,6 +1001,325 @@
     showToast(parts.join(', ') + '.', addedCount > 0 ? 'success' : 'info');
   }
 
+  /* ==================== GITHUB PRIVATE GIST SYNC ==================== */
+
+  function formatSyncTime(isoStr) {
+    if (!isoStr) return 'chưa đồng bộ';
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return 'chưa đồng bộ';
+    return d.toLocaleString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    });
+  }
+
+  function updateSyncUiState() {
+    const dot = document.getElementById('syncStatusDot');
+    const label = document.getElementById('syncBtnLabel');
+    const connected = Boolean(MyVocab.Sync && MyVocab.Sync.isConnected(syncConfig));
+
+    if (dot) {
+      dot.className = 'sync-dot';
+      if (isSyncBusy) {
+        dot.classList.add('sync-dot--syncing');
+      } else if (lastSyncError) {
+        dot.classList.add('sync-dot--error');
+      } else if (connected) {
+        dot.classList.add('sync-dot--connected');
+      }
+    }
+
+    if (label) {
+      if (isSyncBusy) label.textContent = 'Đang đồng bộ...';
+      else if (connected) label.textContent = 'Đã đồng bộ';
+      else label.textContent = 'Đồng bộ';
+    }
+
+    const banner = document.getElementById('syncStatusBanner');
+    const connectedActions = document.getElementById('syncConnectedActions');
+    const connectSubmitBtn = document.getElementById('btnSyncConnectSubmit');
+    const gistLink = document.getElementById('syncGistLink');
+    const gistInput = document.getElementById('syncGistIdInput');
+
+    if (banner) {
+      banner.className = 'sync-banner';
+      if (isSyncBusy) {
+        banner.textContent = 'Đang kết nối tới GitHub Private Gist...';
+      } else if (lastSyncError) {
+        banner.classList.add('sync-banner--error');
+        banner.textContent = lastSyncError;
+      } else if (connected) {
+        banner.classList.add('sync-banner--ok');
+        banner.textContent = `Đã kết nối kho riêng tư · Lần đồng bộ gần nhất: ${formatSyncTime(syncConfig.lastSyncedAt)}`;
+      } else {
+        banner.textContent = 'Chưa kết nối đồng bộ đám mây. Dữ liệu hiện chỉ lưu trên trình duyệt này.';
+      }
+    }
+
+    if (connectedActions) connectedActions.hidden = !connected;
+    if (connectSubmitBtn) {
+      connectSubmitBtn.disabled = isSyncBusy;
+      connectSubmitBtn.textContent = connected ? 'Cập nhật cấu hình' : 'Kết nối & Đồng bộ';
+    }
+    if (gistLink) {
+      if (connected && syncConfig.gistId) {
+        gistLink.hidden = false;
+        gistLink.href = 'https://gist.github.com/' + encodeURIComponent(syncConfig.gistId);
+      } else {
+        gistLink.hidden = true;
+      }
+    }
+    if (gistInput && connected && !gistInput.value) {
+      gistInput.value = syncConfig.gistId;
+    }
+
+    ['btnSyncNow', 'btnSyncPush', 'btnSyncPull', 'btnSyncDisconnect'].forEach(function (id) {
+      const btn = document.getElementById(id);
+      if (btn) btn.disabled = isSyncBusy;
+    });
+  }
+
+  function applyRemoteState(remoteState) {
+    state = remoteState;
+    ensureActiveDeck();
+    persist(true);
+    renderDashboard();
+    renderDecksView();
+    if (activeView === 'study') {
+      syncStudyControls();
+    }
+  }
+
+  function openSyncModal() {
+    const tokenInput = document.getElementById('syncTokenInput');
+    const gistInput = document.getElementById('syncGistIdInput');
+    const autoToggle = document.getElementById('syncAutoToggle');
+
+    if (tokenInput) {
+      tokenInput.type = 'password';
+      tokenInput.value = syncConfig.token || '';
+    }
+    const toggleVisBtn = document.getElementById('btnToggleTokenVis');
+    if (toggleVisBtn) toggleVisBtn.textContent = 'Hiện';
+    if (gistInput) gistInput.value = syncConfig.gistId || '';
+    if (autoToggle) autoToggle.checked = syncConfig.autoSync !== false;
+
+    updateSyncUiState();
+    openModal('syncModal');
+  }
+
+  function scheduleAutoPush() {
+    if (!MyVocab.Sync || !MyVocab.Sync.isConnected(syncConfig) || !syncConfig.autoSync) return;
+    if (syncDebounceTimer) clearTimeout(syncDebounceTimer);
+    syncDebounceTimer = setTimeout(function () {
+      syncDebounceTimer = null;
+      runBackgroundPush();
+    }, 2200);
+  }
+
+  function runBackgroundPush() {
+    if (isSyncBusy || !MyVocab.Sync || !MyVocab.Sync.isConnected(syncConfig)) return;
+    isSyncBusy = true;
+    lastSyncError = '';
+    updateSyncUiState();
+
+    MyVocab.Sync.pushToGist(syncConfig.token, syncConfig.gistId, state)
+      .then(function () {
+        syncConfig.lastSyncedAt = new Date().toISOString();
+        syncConfig = MyVocab.Sync.saveConfig(syncConfig);
+      })
+      .catch(function (err) {
+        lastSyncError = err.message || 'Không thể tự động đẩy dữ liệu lên GitHub Gist.';
+      })
+      .finally(function () {
+        isSyncBusy = false;
+        updateSyncUiState();
+      });
+  }
+
+  function runStartupAutoSync() {
+    if (!MyVocab.Sync || !MyVocab.Sync.isConnected(syncConfig) || !syncConfig.autoSync) return;
+    isSyncBusy = true;
+    lastSyncError = '';
+    updateSyncUiState();
+
+    MyVocab.Sync.smartSync(syncConfig.token, syncConfig.gistId, state)
+      .then(function (res) {
+        syncConfig.lastSyncedAt = res.syncedAt || new Date().toISOString();
+        syncConfig = MyVocab.Sync.saveConfig(syncConfig);
+        if (res.action === 'pull' && res.state) {
+          applyRemoteState(res.state);
+          showToast(`Đã tải dữ liệu mới nhất từ GitHub Gist (${state.cards.length} từ).`, 'success');
+        }
+      })
+      .catch(function (err) {
+        lastSyncError = err.message || 'Không thể đồng bộ khi khởi động (đang dùng bản lưu cục bộ).';
+      })
+      .finally(function () {
+        isSyncBusy = false;
+        updateSyncUiState();
+      });
+  }
+
+  function handleSyncFormSubmit(e) {
+    e.preventDefault();
+    if (isSyncBusy || !MyVocab.Sync) return;
+
+    const token = document.getElementById('syncTokenInput').value.trim();
+    const gistId = document.getElementById('syncGistIdInput').value.trim();
+    const autoSync = document.getElementById('syncAutoToggle').checked;
+
+    if (!token) {
+      showToast('Vui lòng nhập GitHub Personal Access Token.', 'error');
+      return;
+    }
+
+    isSyncBusy = true;
+    lastSyncError = '';
+    updateSyncUiState();
+
+    MyVocab.Sync.connectAndDiscover(token, gistId, state)
+      .then(function (res) {
+        syncConfig = MyVocab.Sync.saveConfig({
+          token: token,
+          gistId: res.gistId,
+          autoSync: autoSync,
+          lastSyncedAt: new Date().toISOString()
+        });
+        document.getElementById('syncGistIdInput').value = res.gistId;
+
+        if (res.mode === 'created') {
+          showToast('Đã tạo kho đồng bộ riêng tư trên GitHub Gist và tải dữ liệu lên thành công!', 'success');
+        } else if (res.mode === 'found-remote' && res.remoteState) {
+          const rDecks = res.remoteState.decks.length;
+          const rCards = res.remoteState.cards.length;
+          const ok = global.confirm(
+            `Đã tìm thấy kho đồng bộ riêng tư của bạn trên GitHub (${rDecks} bộ từ, ${rCards} từ).\n\n` +
+            `• Bấm OK để TẢI dữ liệu từ Cloud về máy này.\n` +
+            `• Bấm Cancel để giữ dữ liệu máy này (sau đó bạn có thể bấm "Đẩy máy này → Cloud").`
+          );
+          if (ok) {
+            applyRemoteState(res.remoteState);
+            showToast(`Đã đồng bộ ${rCards} từ vựng từ GitHub Gist về máy này.`, 'success');
+          } else {
+            showToast('Đã kết nối Gist. Bạn có thể bấm "Đẩy máy này → Cloud" nếu muốn ghi đè Cloud.', 'info');
+          }
+        }
+      })
+      .catch(function (err) {
+        lastSyncError = err.message || 'Kết nối GitHub Gist thất bại.';
+        showToast(lastSyncError, 'error');
+      })
+      .finally(function () {
+        isSyncBusy = false;
+        updateSyncUiState();
+      });
+  }
+
+  function handleManualSmartSync() {
+    if (isSyncBusy || !MyVocab.Sync || !MyVocab.Sync.isConnected(syncConfig)) return;
+    isSyncBusy = true;
+    lastSyncError = '';
+    updateSyncUiState();
+
+    MyVocab.Sync.smartSync(syncConfig.token, syncConfig.gistId, state)
+      .then(function (res) {
+        syncConfig.lastSyncedAt = res.syncedAt || new Date().toISOString();
+        syncConfig = MyVocab.Sync.saveConfig(syncConfig);
+        if (res.action === 'pull' && res.state) {
+          applyRemoteState(res.state);
+          showToast(`Đã tải bản mới hơn từ Cloud (${state.cards.length} từ).`, 'success');
+        } else if (res.action === 'push') {
+          showToast('Đã đẩy dữ liệu mới nhất từ máy này lên GitHub Gist.', 'success');
+        } else {
+          showToast('Dữ liệu máy này và Cloud đã đồng nhất.', 'success');
+        }
+      })
+      .catch(function (err) {
+        lastSyncError = err.message || 'Đồng bộ thất bại.';
+        showToast(lastSyncError, 'error');
+      })
+      .finally(function () {
+        isSyncBusy = false;
+        updateSyncUiState();
+      });
+  }
+
+  function handleForcePush() {
+    if (isSyncBusy || !MyVocab.Sync || !MyVocab.Sync.isConnected(syncConfig)) return;
+    if (!global.confirm(`Đẩy toàn bộ ${state.cards.length} từ trên máy này lên ghi đè bản trên Cloud?`)) {
+      return;
+    }
+    state.lastModifiedAt = new Date().toISOString();
+    MyVocab.Storage.saveState(state);
+
+    isSyncBusy = true;
+    lastSyncError = '';
+    updateSyncUiState();
+
+    MyVocab.Sync.pushToGist(syncConfig.token, syncConfig.gistId, state)
+      .then(function () {
+        syncConfig.lastSyncedAt = new Date().toISOString();
+        syncConfig = MyVocab.Sync.saveConfig(syncConfig);
+        showToast(`Đã đẩy ${state.cards.length} từ lên GitHub Gist thành công.`, 'success');
+      })
+      .catch(function (err) {
+        lastSyncError = err.message || 'Không thể đẩy dữ liệu lên Cloud.';
+        showToast(lastSyncError, 'error');
+      })
+      .finally(function () {
+        isSyncBusy = false;
+        updateSyncUiState();
+      });
+  }
+
+  function handleForcePull() {
+    if (isSyncBusy || !MyVocab.Sync || !MyVocab.Sync.isConnected(syncConfig)) return;
+    if (!global.confirm('Tải dữ liệu từ GitHub Gist về và thay thế dữ liệu hiện tại trên máy này?')) {
+      return;
+    }
+
+    isSyncBusy = true;
+    lastSyncError = '';
+    updateSyncUiState();
+
+    MyVocab.Sync.pullFromGist(syncConfig.token, syncConfig.gistId)
+      .then(function (res) {
+        syncConfig.lastSyncedAt = new Date().toISOString();
+        syncConfig = MyVocab.Sync.saveConfig(syncConfig);
+        applyRemoteState(res.state);
+        showToast(`Đã tải ${state.cards.length} từ từ GitHub Gist về máy này.`, 'success');
+      })
+      .catch(function (err) {
+        lastSyncError = err.message || 'Không thể tải dữ liệu từ Cloud.';
+        showToast(lastSyncError, 'error');
+      })
+      .finally(function () {
+        isSyncBusy = false;
+        updateSyncUiState();
+      });
+  }
+
+  function handleSyncDisconnect() {
+    if (!global.confirm('Ngắt kết nối đồng bộ trên trình duyệt này? (Dữ liệu từ vựng trên máy và trên GitHub Gist vẫn được giữ nguyên.)')) {
+      return;
+    }
+    if (syncDebounceTimer) {
+      clearTimeout(syncDebounceTimer);
+      syncDebounceTimer = null;
+    }
+    syncConfig = MyVocab.Sync.clearConfig();
+    lastSyncError = '';
+    document.getElementById('syncTokenInput').value = '';
+    document.getElementById('syncGistIdInput').value = '';
+    updateSyncUiState();
+    showToast('Đã ngắt kết nối GitHub Gist trên trình duyệt này.', 'info');
+  }
+
   /* ==================== INIT & EVENT BINDING ==================== */
 
   function init() {
@@ -1049,7 +1378,33 @@
       });
     });
 
-    // Data JSON & CSV actions
+    // Data JSON, CSV & GitHub Gist Sync actions
+    document.getElementById('btnOpenSyncModal').addEventListener('click', openSyncModal);
+    document.getElementById('btnDashSync').addEventListener('click', openSyncModal);
+    document.getElementById('btnToggleTokenVis').addEventListener('click', function () {
+      const input = document.getElementById('syncTokenInput');
+      const btn = document.getElementById('btnToggleTokenVis');
+      if (!input || !btn) return;
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.textContent = 'Ẩn';
+      } else {
+        input.type = 'password';
+        btn.textContent = 'Hiện';
+      }
+    });
+    document.getElementById('syncAutoToggle').addEventListener('change', function (e) {
+      syncConfig.autoSync = e.target.checked;
+      if (MyVocab.Sync && MyVocab.Sync.isConnected(syncConfig)) {
+        syncConfig = MyVocab.Sync.saveConfig(syncConfig);
+      }
+    });
+    document.getElementById('syncForm').addEventListener('submit', handleSyncFormSubmit);
+    document.getElementById('btnSyncNow').addEventListener('click', handleManualSmartSync);
+    document.getElementById('btnSyncPush').addEventListener('click', handleForcePush);
+    document.getElementById('btnSyncPull').addEventListener('click', handleForcePull);
+    document.getElementById('btnSyncDisconnect').addEventListener('click', handleSyncDisconnect);
+
     document.getElementById('btnExportJson').addEventListener('click', handleExportJson);
     document.getElementById('btnDashExportJson').addEventListener('click', handleExportJson);
     document.getElementById('btnImportJsonTrigger').addEventListener('click', triggerImportJson);
@@ -1175,6 +1530,8 @@
 
     renderDashboard();
     renderDecksView();
+    updateSyncUiState();
+    runStartupAutoSync();
   }
 
   document.addEventListener('DOMContentLoaded', init);

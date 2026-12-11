@@ -1936,6 +1936,102 @@ h3 {
 
 /* ======================== Toast ======================== */
 
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.sync-dot--connected {
+  background: var(--success);
+}
+
+.sync-dot--syncing {
+  background: var(--warning);
+}
+
+.sync-dot--error {
+  background: var(--danger);
+}
+
+.sync-banner {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 11px 14px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+}
+
+.sync-banner--ok {
+  background: var(--success-soft);
+  border-color: var(--success-border);
+  color: #065f46;
+}
+
+.sync-banner--error {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: #991b1b;
+}
+
+.token-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.token-input-row input {
+  flex: 1;
+}
+
+.sync-actions-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.sync-guide {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.sync-guide summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sync-guide ol {
+  margin: 10px 0 2px;
+  padding-left: 18px;
+}
+
+.sync-guide li {
+  margin-bottom: 5px;
+}
+
+.sync-guide a {
+  color: var(--primary);
+}
+
+.sync-guide code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--surface-hover);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
 .toast-container {
   position: fixed;
   right: 20px;

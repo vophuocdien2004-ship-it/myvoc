@@ -26,7 +26,11 @@
         </nav>
 
         <div class="topbar-actions">
-          <button type="button" class="btn btn-ghost btn-sm" id="btnOpenCsvModal" title="Nhập từ hàng loạt từ file CSV">
+          <button type="button" class="btn btn-outline btn-sm" id="btnOpenSyncModal" title="Đồng bộ dữ liệu riêng tư qua GitHub Private Gist">
+            <span class="sync-dot" id="syncStatusDot" aria-hidden="true"></span>
+            <span id="syncBtnLabel">Đồng bộ</span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnOpenCsvModal" title="Nhập từ hàng loạt từ Excel / Tab / CSV">
             Nhập CSV
           </button>
           <button type="button" class="btn btn-ghost btn-sm" id="btnImportJsonTrigger" title="Khôi phục dữ liệu từ file JSON">
@@ -120,6 +124,7 @@
                 <p>Dữ liệu được lưu tự động trên trình duyệt (localStorage). Bạn có thể xuất JSON định kỳ hoặc nạp nhanh danh sách từ bằng CSV.</p>
               </div>
               <div class="backup-strip-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="btnDashSync">Đồng bộ GitHub Gist</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btnDashCsv">Nhập từ hàng loạt (CSV)</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btnDashImportJson">Nhập dữ liệu (JSON)</button>
                 <button type="button" class="btn btn-outline btn-sm" id="btnDashExportJson">Xuất dữ liệu (JSON)</button>
@@ -413,6 +418,78 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: ĐỒNG BỘ GITHUB PRIVATE GIST ==================== -->
+  <div class="modal-backdrop" id="syncModal" hidden>
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+      <div class="modal-header">
+        <h3 id="syncModalTitle">Đồng bộ cá nhân (GitHub Private Gist)</h3>
+        <button type="button" class="icon-close" data-close-modal="syncModal" aria-label="Đóng">&times;</button>
+      </div>
+      <form id="syncForm" class="modal-body">
+        <div id="syncStatusBanner" class="sync-banner">
+          Chưa kết nối đồng bộ đám mây. Dữ liệu hiện chỉ lưu trên trình duyệt này.
+        </div>
+
+        <div class="form-group">
+          <label for="syncTokenInput">GitHub Personal Access Token (chỉ cần quyền <code>gist</code>) <span class="required">*</span></label>
+          <div class="token-input-row">
+            <input
+              type="password"
+              id="syncTokenInput"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="ghp_xxxxxxxxxxxxxxxxxxxx hoặc github_pat_..."
+            />
+            <button type="button" class="btn btn-outline btn-sm" id="btnToggleTokenVis">Hiện</button>
+          </div>
+          <p class="muted" style="margin: 5px 0 0;">
+            Token chỉ lưu cục bộ trên trình duyệt của bạn, không bao giờ gửi vào file sao lưu hay công khai lên GitHub.
+          </p>
+        </div>
+
+        <div class="form-group">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <label for="syncGistIdInput" style="margin-bottom:5px;">Gist ID (tùy chọn — để trống để tự tìm hoặc tự tạo mới)</label>
+            <a id="syncGistLink" class="oxford-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Mở Gist &#8599;</a>
+          </div>
+          <input
+            type="text"
+            id="syncGistIdInput"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Tự động điền sau khi kết nối"
+          />
+        </div>
+
+        <label class="checkbox-inline" style="margin-bottom: 14px;">
+          <input type="checkbox" id="syncAutoToggle" checked />
+          <span>Tự động đồng bộ khi mở trang và sau khi có thay đổi</span>
+        </label>
+
+        <div id="syncConnectedActions" class="sync-actions-grid" hidden>
+          <button type="button" class="btn btn-primary btn-sm" id="btnSyncNow">Đồng bộ ngay</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnSyncPush">Đẩy máy này → Cloud</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnSyncPull">Tải Cloud → máy này</button>
+          <button type="button" class="btn btn-danger-ghost btn-sm" id="btnSyncDisconnect">Ngắt kết nối</button>
+        </div>
+
+        <details class="sync-guide">
+          <summary>Hướng dẫn lấy GitHub Token (3 bước, mất ~1 phút)</summary>
+          <ol>
+            <li>Đăng nhập GitHub → mở <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener noreferrer">github.com/settings/tokens/new</a> (Tokens classic).</li>
+            <li>Đặt tên ở mục <strong>Note</strong> (ví dụ: <code>MyVocab Sync</code>), chọn thời hạn <strong>No expiration</strong> (hoặc 1 năm), rồi chỉ tích duy nhất ô <strong><code>gist</code></strong>.</li>
+            <li>Bấm <strong>Generate token</strong> → copy chuỗi bắt đầu bằng <code>ghp_...</code> dán vào ô trên (lưu lại ở chỗ riêng để dán thêm 1 lần trên điện thoại).</li>
+          </ol>
+        </details>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="syncModal">Đóng</button>
+          <button type="submit" class="btn btn-primary" id="btnSyncConnectSubmit">Kết nối &amp; Đồng bộ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast thông báo -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
@@ -421,6 +498,7 @@
   <script src="js/storage.js"></script>
   <script src="js/srs.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/sync.js"></script>
   <script src="js/study.js"></script>
   <script src="js/app.js"></script>
 </body>

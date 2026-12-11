@@ -76,6 +76,7 @@
 
     return {
       version: 1,
+      lastModifiedAt: (raw && raw.lastModifiedAt) || new Date().toISOString(),
       settings: settings,
       decks: decks,
       cards: cards

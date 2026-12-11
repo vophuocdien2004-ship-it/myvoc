@@ -148,6 +148,7 @@
 
     return {
       version: 1,
+      lastModifiedAt: now,
       settings: {
         showPhonetic: true,
         quizDirection: 'term-to-meaning',

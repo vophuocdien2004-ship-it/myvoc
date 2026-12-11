@@ -1324,6 +1324,125 @@
     showToast('Đã ngắt kết nối GitHub Gist trên trình duyệt này.', 'info');
   }
 
+  /* ==================== MOBILE AUTO-HIDE TOPBAR ==================== */
+
+  function initMobileAutoHideTopbar() {
+    const topbar = document.getElementById('appTopbar');
+    const handle = document.getElementById('mobileTopbarHandle');
+    if (!topbar || !handle) return;
+
+    const AUTO_HIDE_MS = 3000;
+    const mobileQuery = global.matchMedia('(max-width: 768px)');
+    let hideTimer = null;
+    let lastScrollY = global.scrollY || 0;
+    let touchStartY = null;
+
+    function clearHideTimer() {
+      if (hideTimer) {
+        clearTimeout(hideTimer);
+        hideTimer = null;
+      }
+    }
+
+    function isMobile() {
+      return mobileQuery.matches;
+    }
+
+    function hideTopbar() {
+      if (!isMobile() || isAnyModalOpen()) return;
+      topbar.classList.add('topbar--hidden');
+      handle.classList.add('is-visible');
+    }
+
+    function scheduleAutoHide() {
+      clearHideTimer();
+      if (!isMobile()) return;
+      hideTimer = setTimeout(function () {
+        hideTopbar();
+      }, AUTO_HIDE_MS);
+    }
+
+    function showTopbar(autoHideAfter) {
+      topbar.classList.remove('topbar--hidden');
+      handle.classList.remove('is-visible');
+      if (autoHideAfter !== false && isMobile()) {
+        scheduleAutoHide();
+      } else {
+        clearHideTimer();
+      }
+    }
+
+    function onViewportChange() {
+      if (isMobile()) {
+        lastScrollY = global.scrollY || 0;
+        showTopbar(true);
+      } else {
+        clearHideTimer();
+        topbar.classList.remove('topbar--hidden');
+        handle.classList.remove('is-visible');
+      }
+    }
+
+    global.addEventListener('scroll', function () {
+      if (!isMobile()) return;
+      const currentY = global.scrollY || 0;
+      const delta = currentY - lastScrollY;
+
+      if (delta < -8) {
+        // Người dùng đang lướt lên -> hiện thanh bar và hẹn giờ tự ẩn lại sau 3 giây
+        showTopbar(true);
+      } else if (delta > 12 && currentY > 40) {
+        // Lướt xuống -> ẩn ngay cho rộng màn hình
+        clearHideTimer();
+        hideTopbar();
+      }
+
+      lastScrollY = currentY;
+    }, { passive: true });
+
+    // Hỗ trợ kéo nhẹ xuống khi đang ở đỉnh trang (scrollY === 0, ví dụ màn hình Flashcard ngắn)
+    global.addEventListener('touchstart', function (e) {
+      if (!isMobile() || !e.touches || e.touches.length !== 1) return;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    global.addEventListener('touchmove', function (e) {
+      if (!isMobile() || touchStartY === null || !e.touches || e.touches.length !== 1) return;
+      const currentTouchY = e.touches[0].clientY;
+      const diffY = currentTouchY - touchStartY;
+      // Kéo ngón tay xuống (lướt lên đỉnh trang) hơn 26px -> hiện thanh bar
+      if (diffY > 26 && (global.scrollY || 0) <= 10 && topbar.classList.contains('topbar--hidden')) {
+        showTopbar(true);
+        touchStartY = currentTouchY;
+      }
+    }, { passive: true });
+
+    global.addEventListener('touchend', function () {
+      touchStartY = null;
+    }, { passive: true });
+
+    // Chạm vào nút trên thanh bar -> gia hạn bộ đếm tự ẩn
+    topbar.addEventListener('pointerdown', function () {
+      if (isMobile()) scheduleAutoHide();
+    });
+    topbar.addEventListener('click', function () {
+      if (isMobile()) scheduleAutoHide();
+    });
+
+    // Chạm vào thanh nhỏ ở mép trên -> hiện thanh bar ngay
+    handle.addEventListener('click', function () {
+      showTopbar(true);
+    });
+
+    if (typeof mobileQuery.addEventListener === 'function') {
+      mobileQuery.addEventListener('change', onViewportChange);
+    } else if (typeof mobileQuery.addListener === 'function') {
+      mobileQuery.addListener(onViewportChange);
+    }
+
+    onViewportChange();
+  }
+
   /* ==================== INIT & EVENT BINDING ==================== */
 
   function init() {
@@ -1535,6 +1654,7 @@
     renderDashboard();
     renderDecksView();
     updateSyncUiState();
+    initMobileAutoHideTopbar();
     runStartupAutoSync();
   }
 

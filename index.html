@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MyVocab — Học &amp; Ôn Tập Từ Vựng Cá Nhân</title>
-  <link rel="stylesheet" href="css/styles.css?v=2" />
+  <link rel="stylesheet" href="css/styles.css?v=3" />
 </head>
 <body>
   <div class="app-shell">
     <!-- Thanh điều hướng trên cùng -->
-    <header class="topbar">
+    <header class="topbar" id="appTopbar">
       <div class="topbar-inner">
         <button type="button" class="brand" id="brandHomeBtn" aria-label="Về trang tổng quan MyVocab">
           <span class="brand-mark" aria-hidden="true">M</span>
@@ -43,6 +43,12 @@
         </div>
       </div>
     </header>
+
+    <!-- Nút kéo nhỏ ở mép trên trên điện thoại khi thanh bar đang ẩn -->
+    <button type="button" class="mobile-topbar-handle" id="mobileTopbarHandle" aria-label="Hiện thanh điều hướng">
+      <span class="mobile-handle-bar" aria-hidden="true"></span>
+      <span>Menu</span>
+    </button>
 
     <!-- Nội dung chính -->
     <main class="main-content">
@@ -494,12 +500,12 @@
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
   <!-- Scripts thuần theo thứ tự phụ thuộc (chạy trực tiếp không cần server) -->
-  <script src="js/data.js?v=2"></script>
-  <script src="js/storage.js?v=2"></script>
-  <script src="js/srs.js?v=2"></script>
-  <script src="js/audio.js?v=2"></script>
-  <script src="js/sync.js?v=2"></script>
-  <script src="js/study.js?v=2"></script>
-  <script src="js/app.js?v=2"></script>
+  <script src="js/data.js?v=3"></script>
+  <script src="js/storage.js?v=3"></script>
+  <script src="js/srs.js?v=3"></script>
+  <script src="js/audio.js?v=3"></script>
+  <script src="js/sync.js?v=3"></script>
+  <script src="js/study.js?v=3"></script>
+  <script src="js/app.js?v=3"></script>
 </body>
 </html>

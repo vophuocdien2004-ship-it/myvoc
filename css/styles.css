@@ -97,10 +97,15 @@ button {
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 20;
-  background: rgba(255, 255, 255, 0.92);
+  z-index: 30;
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
+  transition: transform 0.28s ease, box-shadow 0.28s ease;
+}
+
+.mobile-topbar-handle {
+  display: none;
 }
 
 .topbar-inner {
@@ -2086,16 +2091,134 @@ h3 {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  .topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 35;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+    will-change: transform;
+  }
+
+  .topbar.topbar--hidden {
+    transform: translateY(-105%);
+    box-shadow: none;
+    pointer-events: none;
+  }
+
   .topbar-inner {
-    padding: 10px 14px;
+    padding: 8px 12px;
+    gap: 8px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .brand-text small {
+    display: none;
+  }
+
+  .main-nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .nav-btn {
+    flex: 1;
+    text-align: center;
+    padding: 6px 6px;
+    font-size: 13px;
+    white-space: nowrap;
   }
 
   .topbar-actions {
+    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
+  }
+
+  .topbar-actions .btn-sm {
+    padding: 5px 7px;
+    font-size: 11.5px;
+  }
+
+  .main-content {
+    padding: 28px 12px 44px;
+    max-width: 100%;
+  }
+
+  .deck-summary-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .deck-summary-info {
+    width: 100%;
+  }
+
+  .deck-summary-actions {
     width: 100%;
     justify-content: flex-end;
   }
 
+  .field-inline,
+  .field-inline select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .study-selectors {
+    width: 100%;
+  }
+
+  .mobile-topbar-handle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    position: fixed;
+    top: 0;
+    left: 50%;
+    transform: translate(-50%, -100%);
+    z-index: 34;
+    border: 1px solid var(--border-strong);
+    border-top: none;
+    border-radius: 0 0 12px 12px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(6px);
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 14px 5px;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+
+  .mobile-topbar-handle.is-visible {
+    transform: translate(-50%, 0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .mobile-handle-bar {
+    width: 18px;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    display: inline-block;
+  }
+}
+
+@media (max-width: 640px) {
   .srs-rating-grid,
   .quiz-options,
   .form-row,
@@ -2108,7 +2231,7 @@ h3 {
   }
 
   .flashcard {
-    padding: 22px 18px;
+    padding: 20px 16px;
   }
 
   .flashcard-term {

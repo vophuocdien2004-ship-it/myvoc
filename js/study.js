@@ -28,6 +28,8 @@
       lastAutoSpokenFrontKey: null,
       flashCounts: { again: 0, hard: 0, good: 0, easy: 0 },
       reviewedUniqueIds: new Set(),
+      flashHistory: [],
+      skippedIds: new Set(),
       // Active Recall (typing) state
       typingStage: 'prompt', // 'prompt' | 'correct' | 'wrong-retype' | 'retyped-ok'
       typingLastInput: '',
@@ -233,6 +235,8 @@
       session.lastAutoSpokenFrontKey = null;
       session.flashCounts = { again: 0, hard: 0, good: 0, easy: 0 };
       session.reviewedUniqueIds = new Set();
+      session.flashHistory = [];
+      session.skippedIds = new Set();
 
       session.typingStage = 'prompt';
       session.typingLastInput = '';
@@ -323,22 +327,105 @@
       if (!card) return;
 
       stopAudio();
+
+      const prevSrs = Object.assign({}, card.srs);
+      const prevUpdatedAt = card.updatedAt;
+      const prevIndex = session.index;
+      const wasFlipped = session.isFlipped;
+      const addedToReviewedUnique = !session.reviewedUniqueIds.has(card.id);
+
       const result = MyVocab.SRS.applyRating(card, rating);
       session.flashCounts[rating] = (session.flashCounts[rating] || 0) + 1;
       session.reviewedUniqueIds.add(card.id);
 
+      let requeuedIndex = null;
       if (result.requeueInSession) {
         // Ôn lại ngay trong phiên: chèn lại thẻ sau 2 thẻ tiếp theo (hoặc cuối hàng đợi)
         const insertPos = Math.min(session.queue.length, session.index + 3);
         session.queue.splice(insertPos, 0, card.id);
+        requeuedIndex = insertPos;
         hooks.showToast('Đã đặt lại tiến độ — thẻ sẽ xuất hiện lại trong phiên này.', 'info');
       }
+
+      session.flashHistory.push({
+        type: 'rated',
+        cardId: card.id,
+        prevIndex: prevIndex,
+        prevSrs: prevSrs,
+        prevUpdatedAt: prevUpdatedAt,
+        rating: rating,
+        requeuedIndex: requeuedIndex,
+        wasFlipped: wasFlipped,
+        addedToReviewedUnique: addedToReviewedUnique
+      });
 
       hooks.saveState();
       hooks.onDataChanged();
 
       session.index++;
       session.isFlipped = false;
+      session.lastAutoSpokenFrontKey = null;
+      render();
+    }
+
+    function skipFlashcard() {
+      if (session.mode !== 'flashcard') return;
+      const card = getCurrentCard();
+      if (!card) return;
+
+      stopAudio();
+
+      const addedToSkipped = !session.skippedIds.has(card.id);
+      session.skippedIds.add(card.id);
+      session.flashHistory.push({
+        type: 'skipped',
+        cardId: card.id,
+        prevIndex: session.index,
+        wasFlipped: session.isFlipped,
+        addedToSkipped: addedToSkipped
+      });
+
+      session.index++;
+      session.isFlipped = false;
+      session.lastAutoSpokenFrontKey = null;
+      render();
+    }
+
+    function goBackFlashcard() {
+      if (session.mode !== 'flashcard' || session.flashHistory.length === 0) return;
+
+      stopAudio();
+      const entry = session.flashHistory.pop();
+
+      if (entry.type === 'rated') {
+        const card = getCardById(entry.cardId);
+        if (card) {
+          card.srs = Object.assign(MyVocab.Data.createInitialSrs(), entry.prevSrs);
+          card.updatedAt = entry.prevUpdatedAt;
+        }
+        session.flashCounts[entry.rating] = Math.max(0, (session.flashCounts[entry.rating] || 0) - 1);
+        if (entry.addedToReviewedUnique) {
+          session.reviewedUniqueIds.delete(entry.cardId);
+        }
+        if (
+          entry.requeuedIndex !== null &&
+          entry.requeuedIndex >= 0 &&
+          session.queue[entry.requeuedIndex] === entry.cardId
+        ) {
+          session.queue.splice(entry.requeuedIndex, 1);
+        }
+        hooks.saveState();
+        hooks.onDataChanged();
+      } else if (entry.type === 'skipped') {
+        if (entry.addedToSkipped) {
+          session.skippedIds.delete(entry.cardId);
+        }
+      }
+
+      session.index = entry.prevIndex;
+      session.isFlipped = Boolean(entry.wasFlipped);
+      // Nếu quay lại thẻ đã lật mặt sau thì không tự đọc lại mặt trước; nếu mặt trước thì cho phép đọc
+      session.lastAutoSpokenFrontKey = entry.wasFlipped ? session.index + ':' + entry.cardId : null;
       render();
     }
 
@@ -528,23 +615,52 @@
       if (session.mode === 'flashcard') {
         const c = session.flashCounts;
         const totalActions = c.again + c.hard + c.good + c.easy;
+        const skippedIds = Array.from(session.skippedIds);
+        const canGoBack = session.flashHistory.length > 0;
         stageEl.innerHTML = `
           <div class="summary-panel">
             <h2>Hoàn thành phiên Flashcard (SRS)</h2>
-            <p>Bạn đã ôn xong ${session.reviewedUniqueIds.size} từ vựng với ${totalActions} lượt đánh giá. Lịch ôn tập tiếp theo đã được cập nhật tự động.</p>
+            <p>
+              Bạn đã đánh giá ${session.reviewedUniqueIds.size} từ vựng với ${totalActions} lượt chấm điểm${
+                skippedIds.length > 0 ? ` và bỏ qua ${skippedIds.length} từ` : ''
+              }. Lịch ôn tập tiếp theo đã được cập nhật tự động.
+            </p>
             <div class="summary-stats">
               <div class="summary-chip"><strong>${c.again}</strong><span>Quên</span></div>
               <div class="summary-chip"><strong>${c.hard}</strong><span>Khó (1 ngày)</span></div>
               <div class="summary-chip"><strong>${c.good}</strong><span>Nhớ</span></div>
               <div class="summary-chip"><strong>${c.easy}</strong><span>Dễ</span></div>
+              ${skippedIds.length > 0 ? `<div class="summary-chip"><strong>${skippedIds.length}</strong><span>Bỏ qua</span></div>` : ''}
             </div>
             <div class="summary-actions">
-              <button type="button" class="btn btn-primary" id="btnSummaryDashboard">Về trang Tổng quan</button>
+              ${
+                skippedIds.length > 0
+                  ? '<button type="button" class="btn btn-primary" id="btnRetrySkipped">Ôn lại các từ đã bỏ qua</button>'
+                  : ''
+              }
+              <button type="button" class="btn ${skippedIds.length > 0 ? 'btn-outline' : 'btn-primary'}" id="btnSummaryDashboard">Về trang Tổng quan</button>
               <button type="button" class="btn btn-outline" id="btnSummaryToTyping">Chuyển sang Gõ đáp án</button>
               <button type="button" class="btn btn-outline" id="btnSummaryRestart">Học lại phạm vi này</button>
+              ${
+                canGoBack
+                  ? '<button type="button" class="btn btn-ghost" id="btnSummaryBackLast"><span class="kbd">←</span> Quay lại thẻ cuối</button>'
+                  : ''
+              }
             </div>
           </div>
         `;
+
+        const retrySkippedBtn = document.getElementById('btnRetrySkipped');
+        if (retrySkippedBtn) {
+          retrySkippedBtn.addEventListener('click', function () {
+            startSession(skippedIds);
+          });
+        }
+
+        const backLastBtn = document.getElementById('btnSummaryBackLast');
+        if (backLastBtn) {
+          backLastBtn.addEventListener('click', goBackFlashcard);
+        }
       } else {
         const isTyping = session.mode === 'typing';
         const correct = isTyping ? session.typingCorrectCount : session.quizCorrectCount;
@@ -731,6 +847,15 @@
             <span class="srs-btn-time">${ratings.easy.label}</span>
           </button>
         </div>
+
+        <div class="flashcard-nav-row">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnFlashBack" ${session.flashHistory.length === 0 ? 'disabled' : ''} title="Quay lại thẻ trước đó và hoàn tác đánh giá (Phím ←)">
+            <span class="kbd">←</span> Quay lại thẻ trước
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnFlashSkip" title="Bỏ qua từ này không đổi lịch ôn SRS (Phím →)">
+            Bỏ qua từ này <span class="kbd">→</span>
+          </button>
+        </div>
       `;
 
       const toggleAutoAudio = document.getElementById('toggleAutoAudioFlash');
@@ -770,6 +895,16 @@
           rateFlashcard(btn.getAttribute('data-rate'));
         });
       });
+
+      const backBtn = document.getElementById('btnFlashBack');
+      if (backBtn) {
+        backBtn.addEventListener('click', goBackFlashcard);
+      }
+
+      const skipBtn = document.getElementById('btnFlashSkip');
+      if (skipBtn) {
+        skipBtn.addEventListener('click', skipFlashcard);
+      }
     }
 
     function renderTyping(stageEl, card) {
@@ -1151,8 +1286,23 @@
 
       if (session.mode === 'flashcard') {
         if (isInputFocused) return;
+
+        if (e.key === 'ArrowLeft') {
+          if (session.flashHistory.length > 0) {
+            e.preventDefault();
+            goBackFlashcard();
+          }
+          return;
+        }
+
         const card = getCurrentCard();
         if (!card) return;
+
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          skipFlashcard();
+          return;
+        }
 
         if (e.code === 'Space') {
           e.preventDefault();

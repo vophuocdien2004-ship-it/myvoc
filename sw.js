@@ -1,16 +1,16 @@
-const CACHE_NAME = 'myvocab-reader-v1';
+const CACHE_NAME = 'myvocab-reader-v2';
 const APP_SHELL_URLS = [
   './',
   './index.html',
   './manifest.json',
-  './css/styles.css?v=4',
+  './css/styles.css?v=5',
   './css/reader.css?v=1',
   './js/data.js?v=4',
   './js/storage.js?v=4',
   './js/srs.js?v=4',
   './js/audio.js?v=4',
   './js/sync.js?v=4',
-  './js/study.js?v=4',
+  './js/study.js?v=5',
   './js/reader-db.js?v=1',
   './js/reader-dict.js?v=1',
   './js/reader-epub.js?v=1',

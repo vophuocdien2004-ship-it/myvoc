@@ -1277,6 +1277,14 @@ h3 {
   gap: 10px;
 }
 
+.flashcard-nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+}
+
 .srs-btn {
   display: flex;
   flex-direction: column;

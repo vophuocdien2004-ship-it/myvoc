@@ -21,6 +21,79 @@
     oxford6: ['term', 'meaning', 'phonetic', 'note', 'example', 'synonyms']
   };
 
+  const DEFAULT_READER_SETTINGS = {
+    theme: 'light', // 'light' | 'sepia' | 'dark'
+    fontSize: 18,
+    lineHeight: 1.75,
+    fontFamily: 'serif', // 'serif' | 'sans'
+    autoSpeak: true,
+    defaultAccent: 'us', // 'us' | 'uk'
+    hoverOnDesktop: false,
+    pdfViewMode: 'page', // 'page' | 'reflow'
+    defaultDeckId: '',
+    lookupMode: 'auto' // 'auto' (Gemini if key set, else free) | 'free'
+  };
+
+  function sanitizeReaderProgress(rawMap) {
+    const out = {};
+    if (!rawMap || typeof rawMap !== 'object') return out;
+    Object.keys(rawMap).forEach(function (bookId) {
+      const item = rawMap[bookId];
+      if (!item || typeof item !== 'object') return;
+      const bookmarks = Array.isArray(item.bookmarks)
+        ? item.bookmarks
+            .filter(function (b) { return b && typeof b === 'object'; })
+            .slice(0, 100)
+            .map(function (b) {
+              return {
+                id: String(b.id || ('bm_' + Date.now())),
+                label: String(b.label || '').trim(),
+                note: String(b.note || '').trim(),
+                chapterIndex: Number.isFinite(Number(b.chapterIndex)) ? Number(b.chapterIndex) : 0,
+                paragraphIndex: Number.isFinite(Number(b.paragraphIndex)) ? Number(b.paragraphIndex) : 0,
+                pageNumber: Number.isFinite(Number(b.pageNumber)) ? Number(b.pageNumber) : 1,
+                percent: Number.isFinite(Number(b.percent)) ? Math.max(0, Math.min(100, Number(b.percent))) : 0,
+                createdAt: b.createdAt || new Date().toISOString()
+              };
+            })
+        : [];
+      out[bookId] = {
+        bookId: String(item.bookId || bookId),
+        title: String(item.title || '').trim(),
+        author: String(item.author || '').trim(),
+        format: item.format === 'pdf' ? 'pdf' : 'epub',
+        chapterIndex: Number.isFinite(Number(item.chapterIndex)) ? Math.max(0, Number(item.chapterIndex)) : 0,
+        paragraphIndex: Number.isFinite(Number(item.paragraphIndex)) ? Math.max(0, Number(item.paragraphIndex)) : 0,
+        scrollRatio: Number.isFinite(Number(item.scrollRatio)) ? Math.max(0, Math.min(1, Number(item.scrollRatio))) : 0,
+        pageNumber: Number.isFinite(Number(item.pageNumber)) ? Math.max(1, Number(item.pageNumber)) : 1,
+        totalUnits: Number.isFinite(Number(item.totalUnits)) ? Math.max(1, Number(item.totalUnits)) : 1,
+        percent: Number.isFinite(Number(item.percent)) ? Math.max(0, Math.min(100, Number(item.percent))) : 0,
+        pdfViewMode: item.pdfViewMode === 'reflow' ? 'reflow' : 'page',
+        bookmarks: bookmarks,
+        updatedAt: item.updatedAt || new Date().toISOString()
+      };
+    });
+    return out;
+  }
+
+  function mergeReaderProgress(localMap, remoteMap) {
+    const a = sanitizeReaderProgress(localMap);
+    const b = sanitizeReaderProgress(remoteMap);
+    const merged = Object.assign({}, a);
+    Object.keys(b).forEach(function (bookId) {
+      if (!merged[bookId]) {
+        merged[bookId] = b[bookId];
+        return;
+      }
+      const tsLocal = new Date(merged[bookId].updatedAt || 0).getTime();
+      const tsRemote = new Date(b[bookId].updatedAt || 0).getTime();
+      if (tsRemote >= tsLocal) {
+        merged[bookId] = b[bookId];
+      }
+    });
+    return merged;
+  }
+
   function sanitizeState(raw) {
     if (!raw || typeof raw !== 'object') {
       return MyVocab.Data.createSampleState();
@@ -74,10 +147,19 @@
       raw.settings && typeof raw.settings === 'object' ? raw.settings : {}
     );
 
+    const readerSettings = Object.assign(
+      {},
+      DEFAULT_READER_SETTINGS,
+      raw.readerSettings && typeof raw.readerSettings === 'object' ? raw.readerSettings : {}
+    );
+    const readerProgress = sanitizeReaderProgress(raw.readerProgress);
+
     return {
       version: 1,
       lastModifiedAt: (raw && raw.lastModifiedAt) || new Date().toISOString(),
       settings: settings,
+      readerSettings: readerSettings,
+      readerProgress: readerProgress,
       decks: decks,
       cards: cards
     };
@@ -137,6 +219,8 @@
       exportedAt: new Date().toISOString(),
       version: 1,
       settings: state.settings,
+      readerSettings: state.readerSettings || Object.assign({}, DEFAULT_READER_SETTINGS),
+      readerProgress: state.readerProgress || {},
       decks: state.decks,
       cards: state.cards
     };
@@ -470,10 +554,13 @@
 
   MyVocab.Storage = {
     STORAGE_KEY: STORAGE_KEY,
+    DEFAULT_READER_SETTINGS: DEFAULT_READER_SETTINGS,
     COLUMN_FIELD_OPTIONS: COLUMN_FIELD_OPTIONS,
     COLUMN_PRESETS: COLUMN_PRESETS,
     loadState: loadState,
     saveState: saveState,
+    mergeReaderProgress: mergeReaderProgress,
+    sanitizeReaderProgress: sanitizeReaderProgress,
     exportJson: exportJson,
     parseImportedJson: parseImportedJson,
     parseBulkCards: parseBulkCards,

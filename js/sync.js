@@ -123,6 +123,8 @@
       version: 1,
       lastModifiedAt: state.lastModifiedAt || new Date().toISOString(),
       settings: state.settings,
+      readerSettings: state.readerSettings || {},
+      readerProgress: state.readerProgress || {},
       decks: state.decks,
       cards: state.cards
     };

@@ -1,0 +1,1216 @@
+/* =========================================================
+   MyVocab Reader — Trình đọc EPUB/PDF tối ưu cho điện thoại
+   ========================================================= */
+
+/* Khi đang mở sách toàn màn hình, ẩn thanh topbar chính của MyVocab */
+body.is-reading-mode {
+  overflow: hidden;
+}
+
+body.is-reading-mode .topbar,
+body.is-reading-mode .mobile-topbar-handle {
+  display: none !important;
+}
+
+body.is-reading-mode .main-content {
+  max-width: none;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+}
+
+/* Khi đang đọc sách, đưa thông báo Toast lên phía trên và không chặn thao tác bấm ở thanh dưới */
+body.is-reading-mode .toast-container {
+  top: max(56px, calc(env(safe-area-inset-top) + 48px));
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 95;
+}
+
+body.is-reading-mode .toast-container .toast {
+  pointer-events: none;
+}
+
+/* ======================== Thư viện sách ======================== */
+
+.reader-library-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.reader-library-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.reader-upload-zone {
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  padding: 20px 18px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+  margin-bottom: 20px;
+}
+
+.reader-upload-zone:hover,
+.reader-upload-zone.is-dragover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.reader-upload-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 4px;
+}
+
+.reader-upload-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.reader-ai-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.reader-ai-pill.is-ai-active {
+  background: var(--success-soft);
+  border-color: var(--success-border);
+  color: var(--success);
+}
+
+.reader-book-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 14px;
+}
+
+.book-card {
+  display: flex;
+  gap: 13px;
+  padding: 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
+}
+
+.book-card:hover {
+  border-color: var(--primary-border);
+  box-shadow: var(--shadow-md);
+}
+
+.book-cover {
+  width: 68px;
+  min-width: 68px;
+  height: 96px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 6px;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  position: relative;
+  cursor: pointer;
+}
+
+.book-cover.is-pdf {
+  background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+}
+
+.book-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.book-format-badge {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #fff;
+  text-transform: uppercase;
+}
+
+.book-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.book-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.book-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.book-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.book-progress-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  overflow: hidden;
+}
+
+.book-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 0.25s ease;
+}
+
+.book-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.reader-synced-section {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.reader-synced-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.reader-synced-item {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-subtle);
+  font-size: 13px;
+}
+
+/* ======================== Màn hình Đọc Tập Trung ======================== */
+
+.reader-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: var(--reader-bg, #ffffff);
+  color: var(--reader-fg, #1e293b);
+  --reader-bg: #ffffff;
+  --reader-surface: #f8fafc;
+  --reader-fg: #1e293b;
+  --reader-muted: #64748b;
+  --reader-border: #e2e8f0;
+  --reader-accent: #2563eb;
+  --reader-word-hover: rgba(37, 99, 235, 0.14);
+  --reader-word-active: rgba(37, 99, 235, 0.28);
+  --reader-saved-line: rgba(5, 150, 105, 0.55);
+}
+
+.reader-stage.reader-theme-sepia {
+  --reader-bg: #f6eedc;
+  --reader-surface: #ede2c8;
+  --reader-fg: #3b2f1e;
+  --reader-muted: #78664e;
+  --reader-border: #dfd1b2;
+  --reader-accent: #b45309;
+  --reader-word-hover: rgba(180, 83, 9, 0.14);
+  --reader-word-active: rgba(180, 83, 9, 0.28);
+  --reader-saved-line: rgba(5, 150, 105, 0.55);
+}
+
+.reader-stage.reader-theme-dark {
+  --reader-bg: #111827;
+  --reader-surface: #1f2937;
+  --reader-fg: #e5e7eb;
+  --reader-muted: #9ca3af;
+  --reader-border: #374151;
+  --reader-accent: #60a5fa;
+  --reader-word-hover: rgba(96, 165, 250, 0.2);
+  --reader-word-active: rgba(96, 165, 250, 0.36);
+  --reader-saved-line: rgba(52, 211, 153, 0.65);
+}
+
+.reader-topbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  padding-top: max(8px, env(safe-area-inset-top));
+  background: var(--reader-surface);
+  border-bottom: 1px solid var(--reader-border);
+  transition: transform 0.22s ease, opacity 0.22s ease;
+  z-index: 12;
+}
+
+.reader-stage.is-chrome-hidden .reader-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  transform: translateY(-105%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reader-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.reader-book-heading {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.reader-book-heading strong {
+  font-size: 14px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reader-book-heading small {
+  font-size: 11px;
+  color: var(--reader-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reader-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.reader-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 9px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--reader-fg);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.reader-icon-btn:hover,
+.reader-icon-btn:active {
+  background: var(--reader-word-hover);
+}
+
+.reader-icon-btn.is-active {
+  background: var(--reader-word-active);
+  border-color: var(--reader-accent);
+  color: var(--reader-accent);
+}
+
+/* Thanh phụ PDF (chuyển Trang gốc / Đọc chữ & Zoom) */
+.reader-pdf-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--reader-surface);
+  border-bottom: 1px solid var(--reader-border);
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+
+.reader-stage.is-chrome-hidden .reader-pdf-bar {
+  display: none !important;
+}
+
+.pdf-mode-switch {
+  display: inline-flex;
+  border: 1px solid var(--reader-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.pdf-mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--reader-muted);
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pdf-mode-btn.is-active {
+  background: var(--reader-accent);
+  color: #fff;
+}
+
+.pdf-zoom-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pdf-zoom-label {
+  min-width: 42px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--reader-fg);
+}
+
+/* Vùng cuộn nội dung sách */
+.reader-scroll-area {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 20px 18px 120px;
+  position: relative;
+}
+
+.reader-content-host {
+  max-width: 720px;
+  margin: 0 auto;
+  font-size: var(--reader-font-size, 18px);
+  line-height: var(--reader-line-height, 1.75);
+  font-family: var(--reader-font-family, Georgia, "Times New Roman", serif);
+  word-wrap: break-word;
+}
+
+.reader-content-host.font-sans {
+  --reader-font-family: var(--font-sans);
+}
+
+.reader-content-host.font-serif {
+  --reader-font-family: Georgia, "Noto Serif", "Times New Roman", serif;
+}
+
+.epub-chapter-article h1,
+.epub-chapter-article h2,
+.epub-chapter-article h3 {
+  line-height: 1.3;
+  margin: 1.2em 0 0.6em;
+  color: var(--reader-fg);
+}
+
+.epub-chapter-article p {
+  margin: 0 0 0.95em;
+  text-align: left;
+}
+
+.epub-chapter-article img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 16px auto;
+  border-radius: 8px;
+}
+
+.epub-chapter-article blockquote {
+  margin: 1em 0;
+  padding: 6px 14px;
+  border-left: 3px solid var(--reader-accent);
+  color: var(--reader-muted);
+}
+
+.epub-internal-link {
+  color: var(--reader-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Từ tiếng Anh bấm được */
+.rw {
+  border-radius: 4px;
+  padding: 0 1px;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .rw:hover {
+    background-color: var(--reader-word-hover);
+  }
+}
+
+.rw.is-saved-vocab {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--reader-saved-line);
+  text-underline-offset: 3px;
+}
+
+.rw.is-active-word {
+  background-color: var(--reader-word-active) !important;
+  box-shadow: 0 0 0 2px var(--reader-word-active);
+}
+
+/* PDF Canvas + Interactive Text Layer */
+.reader-content-host.is-pdf-canvas-mode {
+  max-width: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pdf-page-stage {
+  position: relative;
+  background: #ffffff;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.16);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.pdf-page-canvas {
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+
+.pdf-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+}
+
+.pdf-text-run {
+  position: absolute;
+  white-space: pre;
+  transform-origin: 0 0;
+  color: transparent;
+  font-family: sans-serif;
+}
+
+.pdf-text-run .rw {
+  color: transparent;
+  padding: 1px 0;
+  border-radius: 3px;
+}
+
+.pdf-text-run .rw.is-saved-vocab {
+  text-decoration: none;
+  border-bottom: 1.5px dotted rgba(5, 150, 105, 0.55);
+}
+
+.pdf-text-run .rw:hover {
+  background-color: rgba(37, 99, 235, 0.18);
+}
+
+.pdf-text-run .rw.is-active-word {
+  background-color: rgba(37, 99, 235, 0.34) !important;
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.55);
+}
+
+.pdf-scan-notice {
+  max-width: 600px;
+  margin: 0 auto 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--warning-soft);
+  border: 1px solid var(--warning-border);
+  color: #92400e;
+  font-size: 13px;
+  font-family: var(--font-sans);
+}
+
+/* Thanh chân trang điều hướng & tiến độ */
+.reader-bottombar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  background: var(--reader-surface);
+  border-top: 1px solid var(--reader-border);
+  transition: transform 0.22s ease, opacity 0.22s ease;
+  z-index: 12;
+}
+
+.reader-stage.is-chrome-hidden .reader-bottombar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  transform: translateY(105%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reader-progress-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.reader-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--reader-muted);
+}
+
+.reader-progress-slider {
+  width: 100%;
+  accent-color: var(--reader-accent);
+  margin: 0;
+  cursor: pointer;
+}
+
+/* Nút nổi dịch cụm từ khi bôi đen nhiều từ */
+.phrase-translate-fab {
+  position: fixed;
+  z-index: 75;
+  left: 50%;
+  bottom: 74px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: none;
+  background: var(--primary);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35);
+}
+
+/* ======================== Bảng Tra Từ Tiếng Việt (Bottom Sheet / Card) ======================== */
+
+.dict-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 78;
+  background: rgba(15, 23, 42, 0.18);
+}
+
+.dict-sheet {
+  position: fixed;
+  z-index: 80;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 62vh;
+  background: var(--surface);
+  color: var(--text);
+  border-top-left-radius: 18px;
+  border-top-right-radius: 18px;
+  box-shadow: 0 -10px 36px rgba(15, 23, 42, 0.22);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  transform: translateY(0);
+  transition: transform 0.22s ease, max-height 0.2s ease;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.dict-sheet.is-expanded {
+  max-height: 85vh;
+}
+
+.reader-stage.reader-theme-dark .dict-sheet {
+  background: #1e293b;
+  color: #f1f5f9;
+  border-top-color: #334155;
+}
+
+.dict-sheet-handle-row {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 4px;
+  cursor: pointer;
+}
+
+.dict-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+.dict-sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 16px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.reader-stage.reader-theme-dark .dict-sheet-header {
+  border-bottom-color: #334155;
+}
+
+.dict-word-block {
+  min-width: 0;
+  flex: 1;
+}
+
+.dict-word-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dict-word-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.dict-word-lemma {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.dict-phonetic-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.dict-ipa {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.reader-stage.reader-theme-dark .dict-ipa {
+  color: #93c5fd;
+}
+
+.dict-audio-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dict-audio-btn:hover,
+.dict-audio-btn:active {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary);
+}
+
+.reader-stage.reader-theme-dark .dict-audio-btn {
+  background: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+.dict-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dict-sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dict-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.dict-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: readerSpin 0.7s linear infinite;
+}
+
+@keyframes readerSpin {
+  to { transform: rotate(360deg); }
+}
+
+.dict-context-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+}
+
+.reader-stage.reader-theme-dark .dict-context-box {
+  background: rgba(37, 99, 235, 0.16);
+  border-color: rgba(96, 165, 250, 0.35);
+}
+
+.dict-context-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--primary);
+  margin-bottom: 3px;
+}
+
+.reader-stage.reader-theme-dark .dict-context-label {
+  color: #93c5fd;
+}
+
+.dict-primary-vi {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.dict-saved-banner {
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  color: #065f46;
+  font-size: 13px;
+}
+
+.reader-stage.reader-theme-dark .dict-saved-banner {
+  background: rgba(5, 150, 105, 0.18);
+  border-color: rgba(52, 211, 153, 0.4);
+  color: #a7f3d0;
+}
+
+.dict-sentence-card {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.reader-stage.reader-theme-dark .dict-sentence-card {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+.dict-sentence-en {
+  font-style: italic;
+  color: var(--text-secondary);
+  margin: 0 0 6px;
+}
+
+.reader-stage.reader-theme-dark .dict-sentence-en {
+  color: #cbd5e1;
+}
+
+.dict-sentence-vi {
+  font-weight: 600;
+  margin: 6px 0 0;
+}
+
+.dict-sentence-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dict-pos-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dict-pos-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dict-pos-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.dict-pos-badge.pos-verb { background: #dcfce7; color: #166534; }
+.dict-pos-badge.pos-adjective { background: #fef3c7; color: #92400e; }
+.dict-pos-badge.pos-adverb { background: #fce7f3; color: #9d174d; }
+
+.dict-pos-summary {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dict-def-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dict-def-vi {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dict-def-en {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.dict-example-box {
+  margin-top: 4px;
+  padding: 6px 9px;
+  border-left: 2.5px solid var(--primary-border);
+  background: var(--surface-subtle);
+  border-radius: 0 6px 6px 0;
+  font-size: 13px;
+}
+
+.reader-stage.reader-theme-dark .dict-example-box {
+  background: #0f172a;
+}
+
+.dict-example-en-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dict-example-vi {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.reader-stage.reader-theme-dark .dict-example-vi {
+  color: #94a3b8;
+}
+
+.dict-chips-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dict-chips-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.dict-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dict-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.dict-chip:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.dict-chip.is-antonym {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.reader-stage.reader-theme-dark .dict-chip {
+  background: #0f172a;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+.dict-sheet-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+
+.reader-stage.reader-theme-dark .dict-sheet-footer {
+  background: #0f172a;
+  border-top-color: #334155;
+}
+
+.dict-deck-select {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.reader-stage.reader-theme-dark .dict-deck-select {
+  background: #1e293b;
+  border-color: #475569;
+  color: #f1f5f9;
+}
+
+.dict-source-note {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* Desktop: hiển thị bảng tra từ dạng thẻ nổi gọn ở góc dưới phải */
+@media (min-width: 900px) {
+  .dict-sheet {
+    left: auto;
+    right: 22px;
+    bottom: 64px;
+    width: 430px;
+    max-height: 70vh;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+  }
+  .dict-sheet-backdrop {
+    background: transparent;
+  }
+}
+
+/* ======================== Drawer Mục lục & Bookmark ======================== */
+
+.reader-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  background: rgba(15, 23, 42, 0.42);
+  display: flex;
+  justify-content: flex-start;
+}
+
+.reader-drawer {
+  width: min(340px, 86vw);
+  height: 100%;
+  background: var(--surface);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 8px 0 28px rgba(15, 23, 42, 0.22);
+}
+
+.reader-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.reader-drawer-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+
+.reader-drawer-tab {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  background: transparent;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+}
+
+.reader-drawer-tab.is-active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+.reader-drawer-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.reader-toc-item {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.reader-toc-item:hover {
+  background: var(--surface-hover);
+}
+
+.reader-toc-item.is-current {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* Cài đặt hiển thị đọc sách */
+.theme-swatches {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.theme-swatch-btn {
+  padding: 10px 8px;
+  border-radius: 10px;
+  border: 2px solid var(--border);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.theme-swatch-btn[data-theme="light"] { background: #ffffff; color: #0f172a; }
+.theme-swatch-btn[data-theme="sepia"] { background: #f6eedc; color: #3b2f1e; }
+.theme-swatch-btn[data-theme="dark"] { background: #111827; color: #f1f5f9; }
+.theme-swatch-btn.is-active { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+
+@media (max-width: 640px) {
+  .reader-book-grid {
+    grid-template-columns: 1fr;
+  }
+  .reader-scroll-area {
+    padding: 14px 14px 130px;
+  }
+  .reader-topbar {
+    padding: 6px 8px;
+  }
+  .reader-icon-btn {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 7px;
+  }
+  .dict-word-title {
+    font-size: 19px;
+  }
+}

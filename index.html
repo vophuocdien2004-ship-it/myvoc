@@ -2,14 +2,19 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MyVocab — Học &amp; Ôn Tập Từ Vựng Cá Nhân</title>
-  <link rel="stylesheet" href="css/styles.css?v=3" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>MyVocab — Học Từ Vựng &amp; Đọc Sách Tiếng Anh</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/styles.css?v=4" />
+  <link rel="stylesheet" href="css/reader.css?v=1" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Thanh điều hướng trên cùng -->
-    <header class="topbar" id="appTopbar">
+    <!-- Thanh điều hướng trên cùng (mặc định tắt, bật bằng nút Menu nhỏ) -->
+    <header class="topbar topbar--hidden" id="appTopbar">
       <div class="topbar-inner">
         <button type="button" class="brand" id="brandHomeBtn" aria-label="Về trang tổng quan MyVocab">
           <span class="brand-mark" aria-hidden="true">M</span>
@@ -23,6 +28,7 @@
           <button type="button" class="nav-btn is-active" data-view="dashboard">Tổng quan</button>
           <button type="button" class="nav-btn" data-view="decks">Bộ từ</button>
           <button type="button" class="nav-btn" data-view="study">Học &amp; Ôn tập</button>
+          <button type="button" class="nav-btn" data-view="reader">Đọc sách</button>
         </nav>
 
         <div class="topbar-actions">
@@ -39,13 +45,16 @@
           <button type="button" class="btn btn-outline btn-sm" id="btnExportJson" title="Sao lưu toàn bộ dữ liệu ra file JSON">
             Xuất JSON
           </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnHideTopbar" title="Ẩn thanh điều hướng" aria-label="Ẩn thanh điều hướng">
+            &#9650; Ẩn
+          </button>
           <input type="file" id="jsonFileInput" accept=".json,application/json" hidden />
         </div>
       </div>
     </header>
 
-    <!-- Nút kéo nhỏ ở mép trên trên điện thoại khi thanh bar đang ẩn -->
-    <button type="button" class="mobile-topbar-handle" id="mobileTopbarHandle" aria-label="Hiện thanh điều hướng">
+    <!-- Nút menu nhỏ ở mép trên để bật thanh điều hướng -->
+    <button type="button" class="mobile-topbar-handle is-visible" id="mobileTopbarHandle" aria-label="Hiện thanh điều hướng">
       <span class="mobile-handle-bar" aria-hidden="true"></span>
       <span>Menu</span>
     </button>
@@ -242,6 +251,133 @@
 
         <!-- Khu vực phiên học -->
         <div id="studyStage" class="study-stage"></div>
+      </section>
+
+      <!-- ==================== VIEW 4: ĐỌC SÁCH TIẾNG ANH (EPUB & PDF) ==================== -->
+      <section class="view" id="view-reader" aria-labelledby="readerHeading">
+        <div class="reader-library-header">
+          <div>
+            <h1 id="readerHeading">Thư viện đọc sách Tiếng Anh</h1>
+            <p class="subtitle">Tải lên file EPUB hoặc PDF — chạm vào từ tiếng Anh để xem nghĩa tiếng Việt, phát âm US/UK, ví dụ, đồng nghĩa và lưu ngay vào bộ thẻ SRS.</p>
+          </div>
+          <div class="reader-library-actions">
+            <span id="readerAiStatusPill" class="reader-ai-pill">Tra từ: Miễn phí (không cần key)</span>
+            <button type="button" class="btn btn-outline btn-sm" id="btnReaderLibSettings">Cài đặt &amp; AI</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnReaderAddBook">+ Thêm sách</button>
+            <input type="file" id="readerFileInput" accept=".epub,.pdf,application/epub+zip,application/pdf" multiple hidden />
+          </div>
+        </div>
+
+        <div class="reader-upload-zone" id="readerUploadZone" role="button" tabindex="0">
+          <p class="reader-upload-title">Chạm để chọn file sách (.EPUB hoặc .PDF) hoặc kéo thả vào đây</p>
+          <p class="reader-upload-sub">File lưu riêng ngay trên trình duyệt thiết bị (đọc offline được) · Tiến độ đọc tự đồng bộ qua GitHub Gist</p>
+        </div>
+
+        <div id="readerBookGrid" class="reader-book-grid"></div>
+
+        <div id="readerEmptyLibrary" class="panel" style="text-align:center;padding:30px 18px;" hidden>
+          <p style="margin:0 0 6px;font-weight:700;">Chưa có cuốn sách nào trên thiết bị này</p>
+          <p class="muted" style="margin:0;">Bấm nút <strong>+ Thêm sách</strong> phía trên để tải file EPUB hoặc PDF tiếng Anh của bạn.</p>
+        </div>
+
+        <div id="readerSyncedSection" class="reader-synced-section" hidden>
+          <h3 style="margin:0;font-size:15px;">Tiến độ đã đồng bộ từ thiết bị khác</h3>
+          <div id="readerSyncedList" class="reader-synced-list"></div>
+        </div>
+
+        <!-- Màn hình đọc sách toàn màn hình (Immersive Reader) -->
+        <div id="readerStage" class="reader-stage reader-theme-light" hidden>
+          <header class="reader-topbar">
+            <div class="reader-topbar-left">
+              <button type="button" class="reader-icon-btn" id="btnReaderBack" aria-label="Quay lại thư viện">&#8592;</button>
+              <div class="reader-book-heading">
+                <strong id="readerTopTitle">Tên sách</strong>
+                <small id="readerTopSub">Đang tải...</small>
+              </div>
+            </div>
+            <div class="reader-topbar-right">
+              <button type="button" class="reader-icon-btn" id="btnReaderToc" title="Mục lục &amp; Dấu trang">☰</button>
+              <button type="button" class="reader-icon-btn" id="btnReaderBookmark" title="Đánh dấu vị trí đang đọc">🔖</button>
+              <button type="button" class="reader-icon-btn" id="btnReaderSettings" title="Cài đặt chữ, màu nền &amp; AI">Aa</button>
+            </div>
+          </header>
+
+          <!-- Thanh điều khiển riêng cho PDF -->
+          <div id="readerPdfBar" class="reader-pdf-bar" hidden>
+            <div class="pdf-mode-switch" role="group" aria-label="Chế độ xem PDF">
+              <button type="button" class="pdf-mode-btn is-active" data-pdf-mode="page">Trang gốc</button>
+              <button type="button" class="pdf-mode-btn" data-pdf-mode="reflow">Đọc chữ (Mobile)</button>
+            </div>
+            <div id="readerPdfZoomGroup" class="pdf-zoom-group">
+              <button type="button" class="reader-icon-btn" id="btnPdfZoomOut" aria-label="Thu nhỏ">−</button>
+              <span id="readerPdfZoomLabel" class="pdf-zoom-label">100%</span>
+              <button type="button" class="reader-icon-btn" id="btnPdfZoomIn" aria-label="Phóng to">+</button>
+              <button type="button" class="reader-icon-btn" id="btnPdfZoomReset" title="Vừa chiều ngang">Vừa</button>
+            </div>
+          </div>
+
+          <div id="readerScrollArea" class="reader-scroll-area">
+            <div id="readerContentHost" class="reader-content-host font-serif"></div>
+          </div>
+
+          <footer class="reader-bottombar">
+            <button type="button" class="reader-icon-btn" id="btnReaderPrev" aria-label="Trang hoặc chương trước">&#8249; Trước</button>
+            <div class="reader-progress-center">
+              <div class="reader-progress-meta">
+                <span id="readerProgressPos">1 / 1</span>
+                <span id="readerProgressPct">0%</span>
+              </div>
+              <input type="range" id="readerProgressSlider" class="reader-progress-slider" min="1" max="1" value="1" aria-label="Thanh tiến độ đọc" />
+            </div>
+            <button type="button" class="reader-icon-btn" id="btnReaderNext" aria-label="Trang hoặc chương sau">Sau &#8250;</button>
+          </footer>
+
+          <!-- Nút nổi dịch cụm từ khi bôi đen nhiều từ -->
+          <button type="button" id="phraseTranslateFab" class="phrase-translate-fab" hidden>
+            Dịch cụm từ đã chọn
+          </button>
+
+          <!-- Bảng Tra Từ Tiếng Việt (Bottom Sheet trên mobile, thẻ nổi trên desktop) -->
+          <div id="dictSheetBackdrop" class="dict-sheet-backdrop" hidden></div>
+          <aside id="dictSheet" class="dict-sheet" role="dialog" aria-label="Bảng tra từ tiếng Việt" hidden>
+            <div id="dictSheetHandleRow" class="dict-sheet-handle-row" title="Chạm để mở rộng hoặc thu gọn">
+              <span class="dict-sheet-handle" aria-hidden="true"></span>
+            </div>
+            <div class="dict-sheet-header">
+              <div class="dict-word-block">
+                <div class="dict-word-title-row">
+                  <button type="button" id="btnDictBack" class="reader-icon-btn" style="height:28px;min-width:28px;padding:0 6px;" title="Quay lại từ trước" hidden>&#8592;</button>
+                  <h3 id="dictWordTitle" class="dict-word-title">word</h3>
+                  <span id="dictWordLemma" class="dict-word-lemma"></span>
+                </div>
+                <div id="dictPhoneticRow" class="dict-phonetic-row"></div>
+              </div>
+              <div class="dict-header-controls">
+                <button type="button" class="icon-close" id="btnDictClose" aria-label="Đóng bảng tra từ">&times;</button>
+              </div>
+            </div>
+            <div id="dictSheetBody" class="dict-sheet-body"></div>
+            <div class="dict-sheet-footer">
+              <select id="dictDeckSelect" class="dict-deck-select" aria-label="Chọn bộ từ để lưu"></select>
+              <button type="button" class="btn btn-primary btn-sm" id="btnDictSaveCard">+ Lưu thẻ</button>
+            </div>
+          </aside>
+
+          <!-- Drawer Mục lục & Dấu trang -->
+          <div id="readerDrawerBackdrop" class="reader-drawer-backdrop" hidden>
+            <div class="reader-drawer" role="dialog" aria-label="Mục lục và dấu trang">
+              <div class="reader-drawer-header">
+                <strong>Điều hướng sách</strong>
+                <button type="button" class="icon-close" id="btnCloseReaderDrawer" aria-label="Đóng">&times;</button>
+              </div>
+              <div class="reader-drawer-tabs">
+                <button type="button" class="reader-drawer-tab is-active" data-drawer-tab="toc">Mục lục</button>
+                <button type="button" class="reader-drawer-tab" data-drawer-tab="bookmarks">Dấu trang</button>
+              </div>
+              <div id="readerDrawerList" class="reader-drawer-list"></div>
+            </div>
+          </div>
+        </div>
       </section>
     </main>
   </div>
@@ -496,16 +632,122 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: CÀI ĐẶT ĐỌC SÁCH & GEMINI AI ==================== -->
+  <div class="modal-backdrop" id="readerSettingsModal" hidden>
+    <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="readerSettingsTitle">
+      <div class="modal-header">
+        <h3 id="readerSettingsTitle">Cài đặt Đọc sách &amp; Tra từ</h3>
+        <button type="button" class="icon-close" data-close-modal="readerSettingsModal" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Màu nền đọc sách</label>
+          <div class="theme-swatches">
+            <button type="button" class="theme-swatch-btn is-active" data-theme="light">Sáng</button>
+            <button type="button" class="theme-swatch-btn" data-theme="sepia">Giấy vàng</button>
+            <button type="button" class="theme-swatch-btn" data-theme="dark">Chế độ tối</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="readerFontSizeRange">Cỡ chữ: <strong id="readerFontSizeVal">18px</strong></label>
+            <input type="range" id="readerFontSizeRange" min="14" max="26" step="1" value="18" />
+          </div>
+          <div class="form-group">
+            <label for="readerLineHeightRange">Giãn dòng: <strong id="readerLineHeightVal">1.75</strong></label>
+            <input type="range" id="readerLineHeightRange" min="1.35" max="2.2" step="0.05" value="1.75" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="readerFontFamilySelect">Phông chữ</label>
+            <select id="readerFontFamilySelect">
+              <option value="serif">Có chân (Serif — dễ đọc sách dài)</option>
+              <option value="sans">Không chân (Sans-serif — gọn gàng)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="readerDefaultAccentSelect">Giọng phát âm mặc định</label>
+            <select id="readerDefaultAccentSelect">
+              <option value="us">Anh – Mỹ (US)</option>
+              <option value="uk">Anh – Anh (UK)</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="checkbox-inline" style="margin-bottom:8px;">
+          <input type="checkbox" id="readerAutoSpeakToggle" checked />
+          <span>Tự động phát âm tiếng Anh khi chạm vào từ</span>
+        </label>
+
+        <label class="checkbox-inline" style="margin-bottom:14px;">
+          <input type="checkbox" id="readerDesktopHoverToggle" />
+          <span>Bật di chuột (hover) tra từ nhanh trên máy tính</span>
+        </label>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+
+        <div class="form-group">
+          <label for="readerLookupModeSelect">Chế độ tra từ Anh–Việt</label>
+          <select id="readerLookupModeSelect">
+            <option value="auto">Tự động (Dùng Gemini AI theo ngữ cảnh nếu có Key, ngược lại dùng miễn phí)</option>
+            <option value="free">Chỉ dùng nguồn miễn phí (không dùng Gemini Key)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="readerGeminiKeyInput">Gemini API Key (tùy chọn — để dịch sát ngữ cảnh câu đang đọc)</label>
+          <input
+            type="password"
+            id="readerGeminiKeyInput"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="AIzaSy... (bỏ trống nếu chỉ dùng nguồn miễn phí)"
+          />
+          <p class="muted" style="margin:5px 0 0;font-size:12px;">
+            API Key chỉ lưu riêng trên trình duyệt máy này, tuyệt đối không gửi lên GitHub Gist hay file sao lưu JSON.
+          </p>
+        </div>
+
+        <div class="form-group">
+          <label for="readerGeminiModelInput">Model Gemini</label>
+          <input type="text" id="readerGeminiModelInput" value="gemini-2.5-flash" placeholder="gemini-2.5-flash" />
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+          <button type="button" class="btn btn-primary btn-sm" id="btnSaveGeminiKey">Lưu Gemini Key</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnTestGeminiKey">Kiểm tra Key</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnClearDictCache">Xóa cache từ điển</button>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" data-close-modal="readerSettingsModal">Xong</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast thông báo -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
+  <!-- Thư viện đọc EPUB (JSZip) & PDF (PDF.js) tải qua CDN và được Service Worker cache -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+
   <!-- Scripts thuần theo thứ tự phụ thuộc (chạy trực tiếp không cần server) -->
-  <script src="js/data.js?v=3"></script>
-  <script src="js/storage.js?v=3"></script>
-  <script src="js/srs.js?v=3"></script>
-  <script src="js/audio.js?v=3"></script>
-  <script src="js/sync.js?v=3"></script>
-  <script src="js/study.js?v=3"></script>
-  <script src="js/app.js?v=3"></script>
+  <script src="js/data.js?v=4"></script>
+  <script src="js/storage.js?v=4"></script>
+  <script src="js/srs.js?v=4"></script>
+  <script src="js/audio.js?v=4"></script>
+  <script src="js/sync.js?v=4"></script>
+  <script src="js/study.js?v=4"></script>
+  <script src="js/reader-db.js?v=1"></script>
+  <script src="js/reader-dict.js?v=1"></script>
+  <script src="js/reader-epub.js?v=1"></script>
+  <script src="js/reader-pdf.js?v=1"></script>
+  <script src="js/reader.js?v=1"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>

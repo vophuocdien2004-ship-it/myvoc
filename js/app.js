@@ -115,6 +115,9 @@
     if (activeView === 'study' && viewName !== 'study' && studyController) {
       studyController.stop();
     }
+    if (activeView === 'reader' && viewName !== 'reader' && MyVocab.Reader && document.body.classList.contains('is-reading-mode')) {
+      MyVocab.Reader.closeReaderStage();
+    }
     activeView = viewName;
 
     document.querySelectorAll('.view').forEach(function (sec) {
@@ -131,6 +134,8 @@
       renderDecksView();
     } else if (viewName === 'study') {
       syncStudyControls();
+    } else if (viewName === 'reader' && MyVocab.Reader) {
+      MyVocab.Reader.onViewActivated();
     }
   }
 
@@ -1084,7 +1089,11 @@
   }
 
   function applyRemoteState(remoteState) {
+    const localProgress = state && state.readerProgress ? state.readerProgress : {};
     state = remoteState;
+    if (MyVocab.Storage && typeof MyVocab.Storage.mergeReaderProgress === 'function') {
+      state.readerProgress = MyVocab.Storage.mergeReaderProgress(localProgress, remoteState.readerProgress);
+    }
     ensureActiveDeck();
     persist(true);
     renderDashboard();
@@ -1092,6 +1101,39 @@
     if (activeView === 'study') {
       syncStudyControls();
     }
+    if (MyVocab.Reader && typeof MyVocab.Reader.onRemoteStateApplied === 'function') {
+      MyVocab.Reader.onRemoteStateApplied();
+    }
+  }
+
+  function addCardFromReader(targetDeckId, cardFields) {
+    let deck = state.decks.find(function (d) { return d.id === targetDeckId; });
+    if (!deck) {
+      deck = state.decks.find(function (d) { return d.name === 'Từ vựng Đọc sách'; });
+    }
+    if (!deck) {
+      deck = MyVocab.Data.createDeck({
+        name: 'Từ vựng Đọc sách',
+        description: 'Từ vựng tiếng Anh lưu nhanh khi đọc sách EPUB / PDF.'
+      });
+      state.decks.push(deck);
+      if (!activeDeckId) activeDeckId = deck.id;
+    }
+
+    const card = MyVocab.Data.createCard(
+      Object.assign({}, cardFields, {
+        deckId: deck.id
+      })
+    );
+    state.cards.push(card);
+    persist(false);
+    renderDashboard();
+    renderDecksView();
+    return {
+      card: card,
+      deckId: deck.id,
+      deckName: deck.name
+    };
   }
 
   function openSyncModal() {
@@ -1329,118 +1371,47 @@
   function initMobileAutoHideTopbar() {
     const topbar = document.getElementById('appTopbar');
     const handle = document.getElementById('mobileTopbarHandle');
+    const hideBtn = document.getElementById('btnHideTopbar');
     if (!topbar || !handle) return;
 
-    const AUTO_HIDE_MS = 3000;
-    const mobileQuery = global.matchMedia('(max-width: 768px)');
-    let hideTimer = null;
-    let lastScrollY = global.scrollY || 0;
-    let touchStartY = null;
-
-    function clearHideTimer() {
-      if (hideTimer) {
-        clearTimeout(hideTimer);
-        hideTimer = null;
-      }
-    }
-
-    function isMobile() {
-      return mobileQuery.matches;
-    }
-
     function hideTopbar() {
-      if (!isMobile() || isAnyModalOpen()) return;
       topbar.classList.add('topbar--hidden');
       handle.classList.add('is-visible');
     }
 
-    function scheduleAutoHide() {
-      clearHideTimer();
-      if (!isMobile()) return;
-      hideTimer = setTimeout(function () {
-        hideTopbar();
-      }, AUTO_HIDE_MS);
-    }
-
-    function showTopbar(autoHideAfter) {
+    function showTopbar() {
       topbar.classList.remove('topbar--hidden');
       handle.classList.remove('is-visible');
-      if (autoHideAfter !== false && isMobile()) {
-        scheduleAutoHide();
-      } else {
-        clearHideTimer();
-      }
     }
 
-    function onViewportChange() {
-      if (isMobile()) {
-        lastScrollY = global.scrollY || 0;
-        showTopbar(true);
-      } else {
-        clearHideTimer();
-        topbar.classList.remove('topbar--hidden');
-        handle.classList.remove('is-visible');
-      }
-    }
+    // Mặc định luôn tắt thanh bar, chỉ hiện nút Menu nhỏ để bấm bật lên
+    hideTopbar();
 
-    global.addEventListener('scroll', function () {
-      if (!isMobile()) return;
-      const currentY = global.scrollY || 0;
-      const delta = currentY - lastScrollY;
+    handle.addEventListener('click', function (e) {
+      e.stopPropagation();
+      showTopbar();
+    });
 
-      if (delta < -8) {
-        // Người dùng đang lướt lên -> hiện thanh bar và hẹn giờ tự ẩn lại sau 3 giây
-        showTopbar(true);
-      } else if (delta > 12 && currentY > 40) {
-        // Lướt xuống -> ẩn ngay cho rộng màn hình
-        clearHideTimer();
+    if (hideBtn) {
+      hideBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
         hideTopbar();
-      }
-
-      lastScrollY = currentY;
-    }, { passive: true });
-
-    // Hỗ trợ kéo nhẹ xuống khi đang ở đỉnh trang (scrollY === 0, ví dụ màn hình Flashcard ngắn)
-    global.addEventListener('touchstart', function (e) {
-      if (!isMobile() || !e.touches || e.touches.length !== 1) return;
-      touchStartY = e.touches[0].clientY;
-    }, { passive: true });
-
-    global.addEventListener('touchmove', function (e) {
-      if (!isMobile() || touchStartY === null || !e.touches || e.touches.length !== 1) return;
-      const currentTouchY = e.touches[0].clientY;
-      const diffY = currentTouchY - touchStartY;
-      // Kéo ngón tay xuống (lướt lên đỉnh trang) hơn 26px -> hiện thanh bar
-      if (diffY > 26 && (global.scrollY || 0) <= 10 && topbar.classList.contains('topbar--hidden')) {
-        showTopbar(true);
-        touchStartY = currentTouchY;
-      }
-    }, { passive: true });
-
-    global.addEventListener('touchend', function () {
-      touchStartY = null;
-    }, { passive: true });
-
-    // Chạm vào nút trên thanh bar -> gia hạn bộ đếm tự ẩn
-    topbar.addEventListener('pointerdown', function () {
-      if (isMobile()) scheduleAutoHide();
-    });
-    topbar.addEventListener('click', function () {
-      if (isMobile()) scheduleAutoHide();
-    });
-
-    // Chạm vào thanh nhỏ ở mép trên -> hiện thanh bar ngay
-    handle.addEventListener('click', function () {
-      showTopbar(true);
-    });
-
-    if (typeof mobileQuery.addEventListener === 'function') {
-      mobileQuery.addEventListener('change', onViewportChange);
-    } else if (typeof mobileQuery.addListener === 'function') {
-      mobileQuery.addListener(onViewportChange);
+      });
     }
 
-    onViewportChange();
+    // Chọn xong tab điều hướng thì tự thu gọn thanh bar lại cho gọn màn hình
+    topbar.querySelectorAll('.nav-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        hideTopbar();
+      });
+    });
+
+    // Bấm ra ngoài vùng thanh bar khi đang mở -> tắt lại
+    document.addEventListener('click', function (e) {
+      if (topbar.classList.contains('topbar--hidden')) return;
+      if (topbar.contains(e.target) || handle.contains(e.target)) return;
+      hideTopbar();
+    });
   }
 
   /* ==================== INIT & EVENT BINDING ==================== */
@@ -1655,6 +1626,23 @@
     renderDecksView();
     updateSyncUiState();
     initMobileAutoHideTopbar();
+
+    if (MyVocab.Reader && typeof MyVocab.Reader.init === 'function') {
+      MyVocab.Reader.init({
+        getState: function () { return state; },
+        persist: persist,
+        showToast: showToast,
+        openModal: openModal,
+        closeModal: closeModal,
+        isAnyModalOpen: isAnyModalOpen,
+        addCardFromReader: addCardFromReader
+      });
+    }
+
+    if ('serviceWorker' in navigator && /^https?:$/i.test(global.location.protocol)) {
+      navigator.serviceWorker.register('./sw.js').catch(function () { /* ignore */ });
+    }
+
     runStartupAutoSync();
   }
 
